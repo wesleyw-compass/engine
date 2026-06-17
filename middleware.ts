@@ -6,6 +6,7 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
+  runtime: 'nodejs', // now stable in 15.5+
   matcher: [
     /*
      * Match all request paths except for static assets and image files.
