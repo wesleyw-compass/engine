@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { createClient } from '@/lib/supabase/server'
 import { getAppUser, getCalendarData } from '@/lib/data/calendar'
 import CalendarView from '@/components/calendar/calendar-view'
 
@@ -8,17 +9,27 @@ export const metadata = { title: 'Calendar — Syllabus' }
 export const dynamic = 'force-dynamic'
 
 export default async function CalendarPage() {
-  const appUser = await getAppUser()
-  if (!appUser) redirect('/login')
+  // Guard on the actual authenticated user, not the profile row. A missing or
+  // unreadable `public.users` profile should not be treated as "signed out" —
+  // otherwise opening the calendar bounces a logged-in user back to /login.
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) redirect('/login')
 
+  const appUser = await getAppUser()
   const { courses, events, studyBlocks } = await getCalendarData()
+
+  const userName =
+    appUser?.first_name ?? user.email?.split('@')[0] ?? 'there'
 
   return (
     <CalendarView
       courses={courses}
       events={events}
       studyBlocks={studyBlocks}
-      userName={appUser.first_name}
+      userName={userName}
     />
   )
 }

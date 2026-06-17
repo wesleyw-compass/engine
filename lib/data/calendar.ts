@@ -20,7 +20,8 @@ export async function getAppUser() {
     .from('users')
     .select('user_id, first_name')
     .eq('auth_id', user.id)
-    .single()
+    .limit(1)
+    .maybeSingle()
 
   return profile
     ? { user_id: profile.user_id as string, first_name: profile.first_name as string }
