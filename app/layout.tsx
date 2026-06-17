@@ -22,8 +22,8 @@ const jetbrains = JetBrains_Mono({
 })
 
 export const metadata: Metadata = {
-  title: 'Syllabus — Plan your courses',
-  description: 'Turn a syllabus into a study plan you’ll actually follow.',
+  title: 'CoursePilot — Plan your courses',
+  description: 'Turn a CoursePilot into a study plan you'll actually follow.',
 }
 
 export default function RootLayout({

@@ -9,13 +9,13 @@ export default function LoginPage() {
         <div className="brand-top">
           <div className="brand-mark">
             <span className="brand-dot" />
-            Syllabus
+            CoursePilot
           </div>
         </div>
 
         <div className="brand-body">
           <h2 className="brand-headline">
-            Turn a syllabus into a plan you’ll actually follow.
+            Turn a CoursePilot into a plan you'll actually follow.
           </h2>
           <p className="brand-text">
             Import your courses, track every deadline, and let study blocks fill
