@@ -1,0 +1,142 @@
+'use server'
+
+import { createClient } from '@/lib/supabase/server'
+import { revalidatePath } from 'next/cache'
+import { COMPLETION_POINTS } from '@/lib/types'
+
+type Result = { ok: true } | { error: string }
+
+const now = () => new Date().toISOString()
+
+// ---------- Study blocks ----------
+
+export async function createStudyBlock(input: {
+  courseevent_id: string
+  scheduled_at: string // ISO
+  duration_minutes: number
+  block_type?: string | null
+  prompt?: string | null
+}): Promise<Result> {
+  const supabase = await createClient()
+  const { error } = await supabase.from('studyblocks').insert({
+    courseevent_id: input.courseevent_id,
+    scheduled_at: input.scheduled_at,
+    duration_minutes: input.duration_minutes,
+    block_type: input.block_type || null,
+    prompt: input.prompt || null,
+  })
+  if (error) return { error: error.message }
+  revalidatePath('/calendar')
+  return { ok: true }
+}
+
+export async function updateStudyBlock(input: {
+  studyblock_id: string
+  scheduled_at: string
+  duration_minutes: number
+  block_type?: string | null
+  prompt?: string | null
+}): Promise<Result> {
+  const supabase = await createClient()
+  const { error } = await supabase
+    .from('studyblocks')
+    .update({
+      scheduled_at: input.scheduled_at,
+      duration_minutes: input.duration_minutes,
+      block_type: input.block_type || null,
+      prompt: input.prompt || null,
+      updated_at: now(),
+    })
+    .eq('studyblock_id', input.studyblock_id)
+  if (error) return { error: error.message }
+  revalidatePath('/calendar')
+  return { ok: true }
+}
+
+export async function setStudyBlockCompleted(input: {
+  studyblock_id: string
+  completed: boolean
+}): Promise<Result> {
+  const supabase = await createClient()
+  const { error } = await supabase
+    .from('studyblocks')
+    .update({
+      completed_at: input.completed ? now() : null,
+      points_awarded: input.completed ? COMPLETION_POINTS : 0,
+      updated_at: now(),
+    })
+    .eq('studyblock_id', input.studyblock_id)
+  if (error) return { error: error.message }
+  revalidatePath('/calendar')
+  return { ok: true }
+}
+
+export async function deleteStudyBlock(studyblock_id: string): Promise<Result> {
+  const supabase = await createClient()
+  // Soft delete to match the schema's deleted_at convention.
+  const { error } = await supabase
+    .from('studyblocks')
+    .update({ deleted_at: now() })
+    .eq('studyblock_id', studyblock_id)
+  if (error) return { error: error.message }
+  revalidatePath('/calendar')
+  return { ok: true }
+}
+
+// ---------- Course events ----------
+
+export async function createCourseEvent(input: {
+  course_id: string
+  type: string
+  title: string
+  due_date?: string | null
+  grade_weight?: number | null
+}): Promise<Result> {
+  const supabase = await createClient()
+  const { error } = await supabase.from('courseevents').insert({
+    course_id: input.course_id,
+    type: input.type,
+    title: input.title,
+    due_date: input.due_date || null,
+    grade_weight: input.grade_weight ?? null,
+  })
+  if (error) return { error: error.message }
+  revalidatePath('/calendar')
+  return { ok: true }
+}
+
+export async function updateCourseEvent(input: {
+  courseevent_id: string
+  type: string
+  title: string
+  due_date?: string | null
+  grade_weight?: number | null
+}): Promise<Result> {
+  const supabase = await createClient()
+  const { error } = await supabase
+    .from('courseevents')
+    .update({
+      type: input.type,
+      title: input.title,
+      due_date: input.due_date || null,
+      grade_weight: input.grade_weight ?? null,
+      updated_at: now(),
+    })
+    .eq('courseevent_id', input.courseevent_id)
+  if (error) return { error: error.message }
+  revalidatePath('/calendar')
+  return { ok: true }
+}
+
+export async function deleteCourseEvent(
+  courseevent_id: string
+): Promise<Result> {
+  const supabase = await createClient()
+  const { error } = await supabase
+    .from('courseevents')
+    .update({ deleted_at: now() })
+    .eq('courseevent_id', courseevent_id)
+  if (error) return { error: error.message }
+  revalidatePath('/calendar')
+  return { ok: true }
+}

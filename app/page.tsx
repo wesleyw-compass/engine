@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
+import Link from 'next/link'
 import ThemeToggle from '@/components/theme-toggle'
 
 export default async function HomePage() {
@@ -8,12 +9,10 @@ export default async function HomePage() {
     data: { user },
   } = await supabase.auth.getUser()
 
-  // Middleware already guards this, but double-checking on the server is good practice.
   if (!user) {
     redirect('/login')
   }
 
-  // Pull the linked app profile from your public.users table.
   const { data: profile } = await supabase
     .from('users')
     .select('first_name, last_name, email')
@@ -32,8 +31,12 @@ export default async function HomePage() {
         <p className="eyebrow">Signed in</p>
         <h1 className="dash-title">Hi {name} 👋</h1>
         <p className="dash-sub">
-          You’re authenticated. This is where your course dashboard will go.
+          You&rsquo;re authenticated. Jump into your schedule or manage your account.
         </p>
+
+        <Link href="/calendar" className="btn-primary" style={{ marginBottom: '1.2rem', textDecoration: 'none' }}>
+          Open calendar
+        </Link>
 
         <dl className="dash-meta">
           <div>
