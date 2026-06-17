@@ -3,7 +3,13 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import ThemeToggle from '@/components/theme-toggle'
 
-export default async function HomePage() {
+type HomePageProps = {
+  searchParams?: { profile?: string }
+}
+
+export default async function HomePage({ searchParams }: HomePageProps) {
+  const params = searchParams ?? {}
+
   const supabase = await createClient()
   const {
     data: { user },
@@ -18,6 +24,37 @@ export default async function HomePage() {
     .select('first_name, last_name, email')
     .eq('auth_id', user.id)
     .single()
+
+  async function updateProfile(formData: FormData) {
+    'use server'
+
+    const supabase = await createClient()
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+
+    if (!user) {
+      redirect('/login')
+    }
+
+    const firstName = String(formData.get('first_name') ?? '').trim()
+    const lastName = String(formData.get('last_name') ?? '').trim()
+
+    if (!firstName) {
+      redirect('/?profile=missing')
+    }
+
+    const { error } = await supabase
+      .from('users')
+      .update({ first_name: firstName, last_name: lastName || null })
+      .eq('auth_id', user.id)
+
+    if (error) {
+      redirect('/?profile=error')
+    }
+
+    redirect('/?profile=updated')
+  }
 
   const name = profile?.first_name ?? user.email?.split('@')[0]
 
@@ -37,6 +74,51 @@ export default async function HomePage() {
         <Link href="/calendar" className="btn-primary" style={{ marginBottom: '1.2rem', textDecoration: 'none' }}>
           Open calendar
         </Link>
+
+        <section className="dash-section">
+          <h2 className="dash-section-title">Profile</h2>
+          <p className="dash-section-sub">Update how your name appears in the app.</p>
+
+          {params.profile === 'updated' && (
+            <p className="notice notice-success">Profile updated.</p>
+          )}
+          {params.profile === 'missing' && (
+            <p className="notice notice-error">First name is required.</p>
+          )}
+          {params.profile === 'error' && (
+            <p className="notice notice-error">Could not save profile right now. Try again.</p>
+          )}
+
+          <form action={updateProfile} className="auth-form" style={{ marginBottom: '1.8rem' }}>
+            <div className="name-row">
+              <label className="field">
+                <span>First name</span>
+                <input
+                  type="text"
+                  name="first_name"
+                  required
+                  defaultValue={profile?.first_name ?? ''}
+                  autoComplete="given-name"
+                  placeholder="Jane"
+                />
+              </label>
+              <label className="field">
+                <span>Last name</span>
+                <input
+                  type="text"
+                  name="last_name"
+                  defaultValue={profile?.last_name ?? ''}
+                  autoComplete="family-name"
+                  placeholder="Doe"
+                />
+              </label>
+            </div>
+
+            <button type="submit" className="btn-primary">
+              Save profile
+            </button>
+          </form>
+        </section>
 
         <dl className="dash-meta">
           <div>
