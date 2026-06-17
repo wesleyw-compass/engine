@@ -1,4 +1,5 @@
 import AuthForm from '@/components/auth-form'
+import ThemeToggle from '@/components/theme-toggle'
 
 export default function LoginPage() {
   return (
@@ -48,6 +49,9 @@ export default function LoginPage() {
 
       {/* Auth panel */}
       <section className="auth-panel">
+        <div className="theme-toggle-wrap">
+          <ThemeToggle />
+        </div>
         <AuthForm />
       </section>
     </main>

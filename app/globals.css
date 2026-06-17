@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   --bg: #f1f1f6;
   --ink: #1d1733;
   --ink-soft: #6a6582;
@@ -11,10 +12,37 @@
   --plum-2: #2e2350;
   --danger: #c0392b;
   --ok: #1f7a54;
+  --notice-error-bg: #fbecea;
+  --notice-error-line: #f3d4cf;
+  --notice-ok-bg: #e9f6ef;
+  --notice-ok-line: #cfeadd;
+  --card-shadow: 0 12px 40px rgba(29, 23, 51, 0.06);
 
   --font-body: 'Inter', system-ui, sans-serif;
   --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
+}
+
+/* Dark theme — applied when next-themes sets class="dark" on <html>. */
+.dark {
+  color-scheme: dark;
+  --bg: #131019;
+  --ink: #ece9f5;
+  --ink-soft: #9b94b2;
+  --line: #2b2640;
+  --paper: #1b1730;
+  --violet: #8b6dff;
+  --violet-press: #7a5cf0;
+  --amber: #f4a93c;
+  --plum: #15102a;
+  --plum-2: #221a45;
+  --danger: #ff6f63;
+  --ok: #4ecb95;
+  --notice-error-bg: #381c1a;
+  --notice-error-line: #5a2a26;
+  --notice-ok-bg: #142a21;
+  --notice-ok-line: #1f4636;
+  --card-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
 }
 
 * {
@@ -168,6 +196,7 @@ body {
 
 /* ---------- Auth panel ---------- */
 .auth-panel {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -224,7 +253,7 @@ body {
   color: var(--ink);
 }
 .btn-google:hover {
-  border-color: #c8c6d6;
+  border-color: var(--ink-soft);
 }
 
 .btn-primary {
@@ -250,7 +279,7 @@ body {
   height: 42px;
 }
 .btn-ghost:hover {
-  border-color: #c8c6d6;
+  border-color: var(--ink-soft);
 }
 
 button:disabled {
@@ -319,7 +348,8 @@ button:disabled {
 }
 
 .field input::placeholder {
-  color: #a8a4ba;
+  color: var(--ink-soft);
+  opacity: 0.7;
 }
 
 /* Notices */
@@ -330,14 +360,14 @@ button:disabled {
   line-height: 1.4;
 }
 .notice-error {
-  background: #fbecea;
+  background: var(--notice-error-bg);
   color: var(--danger);
-  border: 1px solid #f3d4cf;
+  border: 1px solid var(--notice-error-line);
 }
 .notice-success {
-  background: #e9f6ef;
+  background: var(--notice-ok-bg);
   color: var(--ok);
-  border: 1px solid #cfeadd;
+  border: 1px solid var(--notice-ok-line);
 }
 
 /* Switch link */
@@ -360,6 +390,57 @@ button:disabled {
   text-decoration: underline;
 }
 
+/* ---------- Theme toggle ---------- */
+.theme-toggle {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+.theme-toggle button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border: none;
+  background: transparent;
+  border-radius: 7px;
+  cursor: pointer;
+  color: var(--ink-soft);
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  font-weight: 500;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.theme-toggle button:hover {
+  color: var(--ink);
+}
+.theme-toggle button[aria-checked='true'] {
+  background: var(--bg);
+  color: var(--ink);
+}
+.theme-toggle button:focus-visible {
+  outline: 2px solid var(--violet);
+  outline-offset: 1px;
+}
+.theme-toggle svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+/* Placement: top-right of the login auth panel */
+.theme-toggle-wrap {
+  position: absolute;
+  top: 1.4rem;
+  right: 1.4rem;
+  z-index: 2;
+}
+
 /* ---------- Dashboard ---------- */
 .dash-shell {
   min-height: 100vh;
@@ -375,7 +456,12 @@ button:disabled {
   padding: 2.5rem;
   max-width: 30rem;
   width: 100%;
-  box-shadow: 0 12px 40px rgba(29, 23, 51, 0.06);
+  box-shadow: var(--card-shadow);
+}
+.dash-card-head {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 1.2rem;
 }
 .dash-title {
   font-family: var(--font-display);
@@ -429,6 +515,15 @@ button:disabled {
   }
   .week-strip {
     height: 120px;
+  }
+}
+
+@media (max-width: 480px) {
+  .theme-toggle button span {
+    display: none;
+  }
+  .theme-toggle button {
+    padding: 0 8px;
   }
 }
 

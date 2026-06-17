@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
+import ThemeToggle from '@/components/theme-toggle'
 
 export default async function HomePage() {
   const supabase = await createClient()
@@ -24,6 +25,10 @@ export default async function HomePage() {
   return (
     <main className="dash-shell">
       <div className="dash-card">
+        <div className="dash-card-head">
+          <ThemeToggle />
+        </div>
+
         <p className="eyebrow">Signed in</p>
         <h1 className="dash-title">Hi {name} 👋</h1>
         <p className="dash-sub">
