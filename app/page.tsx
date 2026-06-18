@@ -22,7 +22,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   const { data: profile } = await supabase
     .from('users')
     .select('first_name, last_name, email')
-    .eq('auth_id', user.id)
+    .eq('auth_id', user.auth_id)
     .single()
 
   async function updateProfile(formData: FormData) {
