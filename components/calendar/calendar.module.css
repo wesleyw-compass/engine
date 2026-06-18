@@ -223,26 +223,27 @@
   color: var(--ink);
 }
 
-/* Week (agenda) view */
-.weekGrid {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 6px;
-}
-.weekCol {
+/* Week (time-grid) view */
+.weekTime {
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--paper);
-  min-height: 320px;
-  display: flex;
-  flex-direction: column;
+  overflow: hidden;
 }
-.weekColHead {
-  padding: 8px;
+.weekTimeHead {
+  display: grid;
+  grid-template-columns: 56px repeat(7, 1fr);
   border-bottom: 1px solid var(--line);
-  cursor: pointer;
 }
-.weekColHead small {
+.gutterCorner {
+  border-right: 1px solid var(--line);
+}
+.weekTimeHeadCell {
+  padding: 8px;
+  text-align: center;
+  border-left: 1px solid var(--line);
+}
+.weekTimeHeadCell small {
   display: block;
   font-family: var(--font-mono);
   font-size: 0.62rem;
@@ -250,23 +251,59 @@
   letter-spacing: 0.06em;
   color: var(--ink-soft);
 }
-.weekColHead strong {
+.weekTimeHeadCell strong {
   font-size: 1.1rem;
+}
+.weekTimeBody {
+  display: grid;
+  grid-template-columns: 56px repeat(7, 1fr);
+  max-height: 70vh;
+  overflow-y: auto;
+}
+.gutter {
+  position: relative;
+  border-right: 1px solid var(--line);
+}
+.gutterHour {
+  position: relative;
+}
+.gutterHour span {
+  position: absolute;
+  top: -0.55em;
+  right: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.dayCol {
+  position: relative;
+  border-left: 1px solid var(--line);
+}
+.dayColToday {
+  background: color-mix(in srgb, var(--violet) 5%, transparent);
+}
+.hourLine {
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+  transition: background 0.1s ease;
+}
+.hourLine:hover {
+  background: color-mix(in srgb, var(--violet) 8%, transparent);
+}
+.weekEvent {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  overflow: hidden;
+  border-radius: 5px;
+}
+.weekEvent .chip {
+  height: 100%;
+  align-items: flex-start;
 }
 .weekColToday strong {
   color: var(--violet);
-}
-.weekColBody {
-  padding: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  flex: 1;
-}
-.weekEmpty {
-  margin: auto;
-  color: var(--ink-soft);
-  font-size: 0.72rem;
 }
 
 /* Legend */

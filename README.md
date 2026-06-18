@@ -1,4 +1,4 @@
-# Academic Planner — Auth Starter
+# Compass AI Planner — Auth Starter
 
 A base Next.js (App Router) web app with Supabase authentication:
 email/password **and** Google OAuth, wired to the `public.users` profile table

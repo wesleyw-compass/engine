@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import ThemeToggle from '@/components/theme-toggle'
+import { telemetry } from '@/lib/telemetry'
 
 type HomePageProps = {
   searchParams?: { profile?: string }
@@ -19,11 +20,17 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     redirect('/login')
   }
 
-  const { data: profile } = await supabase
+  const { data: profile, error } = await supabase
     .from('users')
-    .select('first_name, last_name, email')
+    .select('user_id, first_name, last_name, email')
     .eq('auth_id', user.id)
-    .single()
+    .limit(1)
+    .maybeSingle()
+
+  if (error) {
+    telemetry.error('Profile query error: ' + error.message);
+  } else if (!profile)
+      telemetry.warn('data.getAppUser.noRow', { auth_id: user.id })
 
   async function updateProfile(formData: FormData) {
     'use server'
@@ -99,7 +106,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                   required
                   defaultValue={profile?.first_name ?? ''}
                   autoComplete="given-name"
-                  placeholder="Jane"
+                  placeholder="First Name"
                 />
               </label>
               <label className="field">
@@ -109,7 +116,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                   name="last_name"
                   defaultValue={profile?.last_name ?? ''}
                   autoComplete="family-name"
-                  placeholder="Doe"
+                  placeholder="Last Name"
                 />
               </label>
             </div>
