@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import s from './calendar.module.css'
 import EntryModal, { type ModalState } from './entry-modal'
+import ProfileModal from './profile-modal'
 import type { Course, CourseEvent, StudyBlock } from '@/lib/types'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -60,16 +61,23 @@ export default function CalendarView({
   events,
   studyBlocks,
   userName,
+  firstName = '',
+  lastName = '',
+  hasProfile = false,
 }: {
   courses: Course[]
   events: CourseEvent[]
   studyBlocks: StudyBlock[]
   userName?: string
+  firstName?: string
+  lastName?: string
+  hasProfile?: boolean
 }) {
   const router = useRouter()
   const [view, setView] = useState<'month' | 'week'>('month')
   const [cursor, setCursor] = useState(() => new Date())
   const [modal, setModal] = useState<ModalState | null>(null)
+  const [profileOpen, setProfileOpen] = useState(false)
   const weekBodyRef = useRef<HTMLDivElement>(null)
 
   // When the week view opens, scroll to a sensible part of the day.
@@ -171,6 +179,7 @@ export default function CalendarView({
         onNext={() => step(1)}
         onToday={() => setCursor(new Date())}
         onAdd={() => setModal({ kind: 'study' })}
+        onProfile={hasProfile ? () => setProfileOpen(true) : undefined}
         label={view === 'month' ? monthLabel : weekLabel}
       />
 
@@ -345,6 +354,15 @@ export default function CalendarView({
           onSaved={refresh}
         />
       )}
+
+      {profileOpen && (
+        <ProfileModal
+          firstName={firstName}
+          lastName={lastName}
+          onClose={() => setProfileOpen(false)}
+          onSaved={refresh}
+        />
+      )}
     </div>
   )
 }
@@ -358,6 +376,7 @@ function Toolbar({
   onNext,
   onToday,
   onAdd,
+  onProfile,
 }: {
   title: string
   label: string
@@ -367,6 +386,7 @@ function Toolbar({
   onNext: () => void
   onToday: () => void
   onAdd: () => void
+  onProfile?: () => void
 }) {
   return (
     <div className={s.toolbar}>
@@ -392,6 +412,11 @@ function Toolbar({
           Week
         </button>
       </div>
+      {onProfile && (
+        <button className={s.todayBtn} onClick={onProfile}>
+          Profile
+        </button>
+      )}
       <button className={s.addBtn} onClick={onAdd}>
         + Add
       </button>

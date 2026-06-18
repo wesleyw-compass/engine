@@ -18,13 +18,17 @@ export async function getAppUser() {
 
   const { data: profile } = await supabase
     .from('users')
-    .select('user_id, first_name')
+    .select('user_id, first_name, last_name')
     .eq('auth_id', user.id)
     .limit(1)
     .maybeSingle()
 
   return profile
-    ? { user_id: profile.user_id as string, first_name: profile.first_name as string }
+    ? {
+        user_id: profile.user_id as string,
+        first_name: (profile.first_name as string | null) ?? null,
+        last_name: (profile.last_name as string | null) ?? null,
+      }
     : null
 }
 

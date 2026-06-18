@@ -30,6 +30,9 @@ export default async function CalendarPage() {
       events={events}
       studyBlocks={studyBlocks}
       userName={userName}
+      firstName={appUser?.first_name ?? ''}
+      lastName={appUser?.last_name ?? ''}
+      hasProfile={Boolean(appUser)}
     />
   )
 }

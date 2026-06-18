@@ -8,6 +8,31 @@ type Result = { ok: true } | { error: string }
 
 const now = () => new Date().toISOString()
 
+// ---------- Profile ----------
+
+export async function updateProfile(input: {
+  first_name: string
+  last_name: string
+}): Promise<Result> {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return { error: 'Not signed in.' }
+
+  const { error } = await supabase
+    .from('users')
+    .update({
+      first_name: input.first_name.trim() || null,
+      last_name: input.last_name.trim() || null,
+      updated_at: now(),
+    })
+    .eq('auth_id', user.id)
+  if (error) return { error: error.message }
+  revalidatePath('/calendar')
+  return { ok: true }
+}
+
 // ---------- Study blocks ----------
 
 export async function createStudyBlock(input: {
