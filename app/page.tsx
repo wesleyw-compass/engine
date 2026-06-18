@@ -99,7 +99,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                   required
                   defaultValue={profile?.first_name ?? ''}
                   autoComplete="given-name"
-                  placeholder="Jane"
+                  placeholder="First Name"
                 />
               </label>
               <label className="field">
@@ -109,7 +109,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                   name="last_name"
                   defaultValue={profile?.last_name ?? ''}
                   autoComplete="family-name"
-                  placeholder="Doe"
+                  placeholder="Last Name"
                 />
               </label>
             </div>
