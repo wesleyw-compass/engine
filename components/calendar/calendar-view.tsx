@@ -1,12 +1,24 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import s from './calendar.module.css'
 import EntryModal, { type ModalState } from './entry-modal'
 import type { Course, CourseEvent, StudyBlock } from '@/lib/types'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+const HOURS = Array.from({ length: 24 }, (_, h) => h)
+const HOUR_HEIGHT = 48 // px per hour in the week time grid
+
+function hourLabel(h: number) {
+  const ampm = h < 12 ? 'AM' : 'PM'
+  const hr = h % 12 === 0 ? 12 : h % 12
+  return `${hr} ${ampm}`
+}
+function minutesOfDay(iso: string) {
+  const d = new Date(iso)
+  return d.getHours() * 60 + d.getMinutes()
+}
 
 function ymd(d: Date) {
   const pad = (n: number) => String(n).padStart(2, '0')
@@ -58,6 +70,14 @@ export default function CalendarView({
   const [view, setView] = useState<'month' | 'week'>('month')
   const [cursor, setCursor] = useState(() => new Date())
   const [modal, setModal] = useState<ModalState | null>(null)
+  const weekBodyRef = useRef<HTMLDivElement>(null)
+
+  // When the week view opens, scroll to a sensible part of the day.
+  useEffect(() => {
+    if (view === 'week' && weekBodyRef.current) {
+      weekBodyRef.current.scrollTop = 7 * HOUR_HEIGHT
+    }
+  }, [view, cursor])
 
   const colorOf = useMemo(() => {
     const m = new Map(courses.map((c) => [c.course_id, c.hex_color]))
@@ -229,36 +249,102 @@ export default function CalendarView({
           </div>
         </>
       ) : (
-        <div className={s.weekGrid}>
-          {Array.from({ length: 7 }).map((_, i) => {
-            const day = addDays(weekStart, i)
-            const key = ymd(day)
-            const data = byDay.get(key)
-            const items = [
-              ...(data?.events ?? []).map((d) => ({ type: 'event' as const, data: d })),
-              ...(data?.blocks ?? []).map((d) => ({ type: 'block' as const, data: d })),
-            ]
-            return (
-              <div key={key} className={s.weekCol}>
+        <div className={s.weekTime}>
+          <div className={s.weekTimeHead}>
+            <div className={s.gutterCorner} />
+            {Array.from({ length: 7 }).map((_, i) => {
+              const day = addDays(weekStart, i)
+              const key = ymd(day)
+              return (
                 <div
-                  className={`${s.weekColHead} ${
+                  key={key}
+                  className={`${s.weekTimeHeadCell} ${
                     key === todayKey ? s.weekColToday : ''
                   }`}
-                  onClick={() => setModal({ kind: 'study', date: day.toISOString() })}
                 >
                   <small>{WEEKDAYS[i]}</small>
                   <strong>{day.getDate()}</strong>
                 </div>
-                <div className={s.weekColBody}>
-                  {items.length === 0 ? (
-                    <span className={s.weekEmpty}>—</span>
-                  ) : (
-                    items.map((it) => renderChip(it))
-                  )}
+              )
+            })}
+          </div>
+          <div className={s.weekTimeBody} ref={weekBodyRef}>
+            <div className={s.gutter} style={{ height: 24 * HOUR_HEIGHT }}>
+              {HOURS.map((h) => (
+                <div
+                  key={h}
+                  className={s.gutterHour}
+                  style={{ height: HOUR_HEIGHT }}
+                >
+                  {h > 0 && <span>{hourLabel(h)}</span>}
                 </div>
-              </div>
-            )
-          })}
+              ))}
+            </div>
+            {Array.from({ length: 7 }).map((_, i) => {
+              const day = addDays(weekStart, i)
+              const key = ymd(day)
+              const data = byDay.get(key)
+              const items = [
+                ...(data?.events ?? []).map((d) => ({
+                  type: 'event' as const,
+                  data: d,
+                })),
+                ...(data?.blocks ?? []).map((d) => ({
+                  type: 'block' as const,
+                  data: d,
+                })),
+              ]
+              return (
+                <div
+                  key={key}
+                  className={`${s.dayCol} ${key === todayKey ? s.dayColToday : ''}`}
+                  style={{ height: 24 * HOUR_HEIGHT }}
+                >
+                  {HOURS.map((h) => (
+                    <div
+                      key={h}
+                      className={s.hourLine}
+                      style={{ height: HOUR_HEIGHT }}
+                      onClick={() => {
+                        const slot = new Date(day)
+                        slot.setHours(h, 0, 0, 0)
+                        setModal({ kind: 'study', date: slot.toISOString() })
+                      }}
+                    />
+                  ))}
+                  {items.map((it) => {
+                    const iso =
+                      it.type === 'event'
+                        ? (it.data as CourseEvent).due_date
+                        : (it.data as StudyBlock).scheduled_at
+                    if (!iso) return null
+                    const top = (minutesOfDay(iso) / 60) * HOUR_HEIGHT
+                    const minutes =
+                      it.type === 'block'
+                        ? (it.data as StudyBlock).duration_minutes || 30
+                        : 30
+                    const height = Math.max(
+                      22,
+                      (minutes / 60) * HOUR_HEIGHT
+                    )
+                    return (
+                      <div
+                        key={
+                          it.type === 'event'
+                            ? `e-${(it.data as CourseEvent).courseevent_id}`
+                            : `b-${(it.data as StudyBlock).studyblock_id}`
+                        }
+                        className={s.weekEvent}
+                        style={{ top, height }}
+                      >
+                        {renderChip(it)}
+                      </div>
+                    )
+                  })}
+                </div>
+              )
+            })}
+          </div>
         </div>
       )}
 
