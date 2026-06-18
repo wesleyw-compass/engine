@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getAppUser, getCalendarData } from '@/lib/data/calendar'
 import CalendarView from '@/components/calendar/calendar-view'
 
-export const metadata = { title: 'Calendar — Syllabus' }
+export const metadata = { title: 'Calendar — CoursePilot' }
 
 // Always render fresh data (study blocks change often).
 export const dynamic = 'force-dynamic'
