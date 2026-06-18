@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import ThemeToggle from '@/components/theme-toggle'
+import { telemetry } from '@/lib/telemetry'
 
 type HomePageProps = {
   searchParams?: { profile?: string }
@@ -25,7 +26,8 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     .eq('auth_id', user.id)
     .single()
 
-  console.log('Profile user: ' + user.id);
+  telemetry.info('Profile user: ' + user.id);
+  telemetry.info('Profile email: ' + profile?.email);
 
   async function updateProfile(formData: FormData) {
     'use server'
