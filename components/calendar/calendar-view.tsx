@@ -161,30 +161,6 @@ export default function CalendarView({
     )
   }
 
-  if (courses.length === 0) {
-    return (
-      <div className={s.shell}>
-        <Toolbar
-          title="Calendar"
-          view={view}
-          setView={setView}
-          onPrev={() => step(-1)}
-          onNext={() => step(1)}
-          onToday={() => setCursor(new Date())}
-          onAdd={() => setModal({ kind: 'event' })}
-          label=""
-        />
-        <div className={s.empty}>
-          <h2>No courses yet</h2>
-          <p>
-            Once you’re enrolled in a course (a row in <code>usercourses</code>),
-            your events and study sessions will show up here.
-          </p>
-        </div>
-      </div>
-    )
-  }
-
   return (
     <div className={s.shell}>
       <Toolbar
