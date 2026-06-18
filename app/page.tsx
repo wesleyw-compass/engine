@@ -27,7 +27,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     .single()
 
   telemetry.info('Profile user: ' + user.id);
-  telemetry.info('Profile email: ' + profile?.email);
+  telemetry.info('Profile: ' + JSON.stringify(profile));
 
   async function updateProfile(formData: FormData) {
     'use server'
