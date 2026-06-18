@@ -20,7 +20,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     redirect('/login')
   }
 
-  const { data: profile } = await supabase
+  const { data: { profile } } = await supabase
     .from('users')
     .select('first_name, last_name, email')
     .eq('auth_id', user.id)
