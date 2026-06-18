@@ -26,6 +26,8 @@ export async function getAppUser() {
       .maybeSingle()
 
     if (error) telemetry.error('data.getAppUser.queryError', { error: error.message })
+    else if (!profile)
+      telemetry.warn('data.getAppUser.noRow', { auth_id: user.id })
 
     return profile
       ? {
