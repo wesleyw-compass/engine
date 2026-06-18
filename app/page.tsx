@@ -20,11 +20,16 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     redirect('/login')
   }
 
-  const { data: profile } = await supabase
+  const { data: profile, error } = await supabase
     .from('users')
     .select('first_name, last_name, email')
     .eq('auth_id', user.id)
-    .single()
+    .limit(1)
+    .maybeSingle()
+
+  if (error) {
+    telemetry.error('Profile query error: ' + error.message);
+  }
 
   telemetry.info('Profile user: ' + user.id);
   telemetry.info('Profile: ' + JSON.stringify(profile));
