@@ -29,7 +29,9 @@ export default async function HomePage({ searchParams }: HomePageProps) {
 
   if (error) {
     telemetry.error('Profile query error: ' + error.message);
-  }
+  } else if (!profile)
+      telemetry.warn('data.getAppUser.noRow', { auth_id: user.id })
+
 
   telemetry.info('Profile user: ' + user.id);
   telemetry.info('Profile: ' + JSON.stringify(profile));
