@@ -22,7 +22,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
 
   const { data: profile, error } = await supabase
     .from('users')
-    .select('first_name, last_name, email')
+    .select('user_id, first_name, last_name, email')
     .eq('auth_id', user.id)
     .limit(1)
     .maybeSingle()
@@ -31,10 +31,6 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     telemetry.error('Profile query error: ' + error.message);
   } else if (!profile)
       telemetry.warn('data.getAppUser.noRow', { auth_id: user.id })
-
-
-  telemetry.info('Profile user: ' + user.id);
-  telemetry.info('Profile: ' + JSON.stringify(profile));
 
   async function updateProfile(formData: FormData) {
     'use server'

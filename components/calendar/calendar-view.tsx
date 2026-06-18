@@ -74,7 +74,7 @@ export default function CalendarView({
   hasProfile?: boolean
 }) {
   const router = useRouter()
-  const [view, setView] = useState<'month' | 'week'>('month')
+  const [view, setView] = useState<'month' | 'week'>('week')
   const [cursor, setCursor] = useState(() => new Date())
   const [modal, setModal] = useState<ModalState | null>(null)
   const [profileOpen, setProfileOpen] = useState(false)
