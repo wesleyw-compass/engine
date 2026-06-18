@@ -1,8 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import s from './calendar.module.css'
-import { updateProfile } from '@/app/calendar/actions'
+import { getProfile, updateProfile } from '@/app/calendar/actions'
 
 export default function ProfileModal({
   firstName,
@@ -18,7 +18,25 @@ export default function ProfileModal({
   const [first, setFirst] = useState(firstName)
   const [last, setLast] = useState(lastName)
   const [busy, setBusy] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  // Read the current values from the users table so the inputs always reflect
+  // what's stored in the database when the modal opens.
+  useEffect(() => {
+    let active = true
+    getProfile().then((res) => {
+      if (!active) return
+      if (!('error' in res)) {
+        setFirst(res.first_name)
+        setLast(res.last_name)
+      }
+      setLoading(false)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -53,6 +71,7 @@ export default function ProfileModal({
                 value={first}
                 onChange={(e) => setFirst(e.target.value)}
                 placeholder="First name"
+                disabled={loading}
                 autoFocus
               />
             </label>
@@ -63,6 +82,7 @@ export default function ProfileModal({
                 value={last}
                 onChange={(e) => setLast(e.target.value)}
                 placeholder="Last name"
+                disabled={loading}
               />
             </label>
           </div>
@@ -70,8 +90,12 @@ export default function ProfileModal({
           {error && <div className={s.err}>{error}</div>}
 
           <div className={s.actions}>
-            <button className={s.primary} type="submit" disabled={busy}>
-              {busy ? 'Saving…' : 'Save changes'}
+            <button
+              className={s.primary}
+              type="submit"
+              disabled={busy || loading}
+            >
+              {loading ? 'Loading…' : busy ? 'Saving…' : 'Save changes'}
             </button>
           </div>
         </form>

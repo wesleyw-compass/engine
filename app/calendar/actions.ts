@@ -10,6 +10,29 @@ const now = () => new Date().toISOString()
 
 // ---------- Profile ----------
 
+export async function getProfile(): Promise<
+  { first_name: string; last_name: string } | { error: string }
+> {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return { error: 'Not signed in.' }
+
+  const { data, error } = await supabase
+    .from('users')
+    .select('first_name, last_name')
+    .eq('auth_id', user.id)
+    .limit(1)
+    .maybeSingle()
+  if (error) return { error: error.message }
+
+  return {
+    first_name: (data?.first_name as string | null) ?? '',
+    last_name: (data?.last_name as string | null) ?? '',
+  }
+}
+
 export async function updateProfile(input: {
   first_name: string
   last_name: string
@@ -20,15 +43,28 @@ export async function updateProfile(input: {
   } = await supabase.auth.getUser()
   if (!user) return { error: 'Not signed in.' }
 
-  const { error } = await supabase
+  const fields = {
+    first_name: input.first_name.trim() || null,
+    last_name: input.last_name.trim() || null,
+  }
+
+  // Update the current user's profile row, returning the affected rows so we
+  // can tell whether a profile already existed.
+  const { data: updated, error: updateError } = await supabase
     .from('users')
-    .update({
-      first_name: input.first_name.trim() || null,
-      last_name: input.last_name.trim() || null,
-      updated_at: now(),
-    })
+    .update({ ...fields, updated_at: now() })
     .eq('auth_id', user.id)
-  if (error) return { error: error.message }
+    .select('user_id')
+  if (updateError) return { error: updateError.message }
+
+  // No existing profile row — create one for this auth user.
+  if (!updated || updated.length === 0) {
+    const { error: insertError } = await supabase
+      .from('users')
+      .insert({ auth_id: user.id, ...fields })
+    if (insertError) return { error: insertError.message }
+  }
+
   revalidatePath('/calendar')
   return { ok: true }
 }
