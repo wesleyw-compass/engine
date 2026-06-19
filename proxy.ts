@@ -6,7 +6,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  runtime: 'nodejs', // now stable in 15.5+
   matcher: [
     /*
      * Match all request paths except for static assets and image files.
