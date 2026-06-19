@@ -140,3 +140,50 @@ export async function deleteCourseEvent(
   revalidatePath('/calendar')
   return { ok: true }
 }
+
+// ---------- Profile ----------
+
+export async function getProfile(): Promise<
+  { first_name: string; last_name: string } | { error: string }
+> {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return { error: 'Not signed in' }
+
+  const { data, error } = await supabase
+    .from('users')
+    .select('first_name, last_name')
+    .eq('auth_id', user.id)
+    .single()
+  if (error) return { error: error.message }
+
+  return {
+    first_name: (data?.first_name as string) ?? '',
+    last_name: (data?.last_name as string) ?? '',
+  }
+}
+
+export async function updateProfile(input: {
+  first_name: string
+  last_name: string
+}): Promise<Result> {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return { error: 'Not signed in' }
+
+  const { error } = await supabase
+    .from('users')
+    .update({
+      first_name: input.first_name,
+      last_name: input.last_name,
+      updated_at: now(),
+    })
+    .eq('auth_id', user.id)
+  if (error) return { error: error.message }
+  revalidatePath('/calendar')
+  return { ok: true }
+}
