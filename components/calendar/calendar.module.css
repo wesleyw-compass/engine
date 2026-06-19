@@ -223,27 +223,26 @@
   color: var(--ink);
 }
 
-/* Week (time-grid) view */
-.weekTime {
+/* Week (agenda) view */
+.weekGrid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+.weekCol {
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--paper);
-  overflow: hidden;
+  min-height: 320px;
+  display: flex;
+  flex-direction: column;
 }
-.weekTimeHead {
-  display: grid;
-  grid-template-columns: 56px repeat(7, 1fr);
-  border-bottom: 1px solid var(--line);
-}
-.gutterCorner {
-  border-right: 1px solid var(--line);
-}
-.weekTimeHeadCell {
+.weekColHead {
   padding: 8px;
-  text-align: center;
-  border-left: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
 }
-.weekTimeHeadCell small {
+.weekColHead small {
   display: block;
   font-family: var(--font-mono);
   font-size: 0.62rem;
@@ -251,59 +250,23 @@
   letter-spacing: 0.06em;
   color: var(--ink-soft);
 }
-.weekTimeHeadCell strong {
+.weekColHead strong {
   font-size: 1.1rem;
-}
-.weekTimeBody {
-  display: grid;
-  grid-template-columns: 56px repeat(7, 1fr);
-  max-height: 70vh;
-  overflow-y: auto;
-}
-.gutter {
-  position: relative;
-  border-right: 1px solid var(--line);
-}
-.gutterHour {
-  position: relative;
-}
-.gutterHour span {
-  position: absolute;
-  top: -0.55em;
-  right: 6px;
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  color: var(--ink-soft);
-  white-space: nowrap;
-}
-.dayCol {
-  position: relative;
-  border-left: 1px solid var(--line);
-}
-.dayColToday {
-  background: color-mix(in srgb, var(--violet) 5%, transparent);
-}
-.hourLine {
-  border-bottom: 1px solid var(--line);
-  cursor: pointer;
-  transition: background 0.1s ease;
-}
-.hourLine:hover {
-  background: color-mix(in srgb, var(--violet) 8%, transparent);
-}
-.weekEvent {
-  position: absolute;
-  left: 3px;
-  right: 3px;
-  overflow: hidden;
-  border-radius: 5px;
-}
-.weekEvent .chip {
-  height: 100%;
-  align-items: flex-start;
 }
 .weekColToday strong {
   color: var(--violet);
+}
+.weekColBody {
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+.weekEmpty {
+  margin: auto;
+  color: var(--ink-soft);
+  font-size: 0.72rem;
 }
 
 /* Legend */
@@ -515,4 +478,138 @@
   .weekGrid {
     grid-template-columns: 1fr;
   }
+}
+
+/* ---------- Hour-grid week view ---------- */
+.hourWrap {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--paper);
+}
+.hourHead {
+  display: grid;
+  grid-template-columns: 56px repeat(7, 1fr);
+  border-bottom: 1px solid var(--line);
+}
+.gutterHead {
+  border-right: 1px solid var(--line);
+}
+.dayHead {
+  padding: 6px 6px 4px;
+  text-align: center;
+  border-right: 1px solid var(--line);
+}
+.dayHead:last-child {
+  border-right: none;
+}
+.dayHead small {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+}
+.dayHead strong {
+  font-size: 1rem;
+}
+.dayHeadToday strong {
+  color: var(--violet);
+}
+.allDay {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+  min-height: 4px;
+}
+.hourBody {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  max-height: 64vh;
+  overflow-y: auto;
+}
+.gutter {
+  border-right: 1px solid var(--line);
+}
+.gutterCell {
+  position: relative;
+}
+.gutterCell span {
+  position: absolute;
+  top: -7px;
+  right: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--ink-soft);
+}
+.cols {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+.hourLine {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--line);
+  pointer-events: none;
+}
+.dayCol {
+  position: relative;
+  border-right: 1px solid var(--line);
+}
+.dayCol:last-child {
+  border-right: none;
+}
+.tile {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  border-radius: 6px;
+  border-left: 3px solid var(--chip-color, var(--violet));
+  background: color-mix(in srgb, var(--chip-color, var(--violet)) 22%, var(--paper));
+  color: var(--ink);
+  padding: 3px 5px;
+  font-size: 0.7rem;
+  line-height: 1.15;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  z-index: 1;
+}
+.tile:hover {
+  background: color-mix(in srgb, var(--chip-color, var(--violet)) 32%, var(--paper));
+}
+.tileTime {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--ink-soft);
+}
+.tileLabel {
+  display: block;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tileDone .tileLabel {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+.tileDragging {
+  cursor: grabbing;
+  z-index: 5;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  opacity: 0.95;
+}
+.dragHint {
+  margin: 0;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  font-size: 0.74rem;
+  color: var(--ink-soft);
 }

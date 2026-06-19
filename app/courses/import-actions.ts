@@ -1,0 +1,223 @@
+'use server'
+
+import { createClient } from '@/lib/supabase/server'
+import { revalidatePath } from 'next/cache'
+import { COURSE_EVENT_TYPES } from '@/lib/types'
+
+export type ProposedEvent = {
+  title: string
+  type: string
+  due_date: string | null // ISO-ish string ("YYYY-MM-DD" or full datetime) or null
+  grade_weight: number | null
+}
+
+const EXTRACTION_PROMPT = `You are extracting graded items and key dates from a course syllabus.
+Return ONLY a JSON array (no prose, no markdown fences). Each element:
+{
+  "title": string,              // e.g. "Midterm Exam 1", "Problem Set 3"
+  "type": one of ${JSON.stringify(COURSE_EVENT_TYPES)},
+  "due_date": string | null,    // "YYYY-MM-DD" or "YYYY-MM-DDTHH:mm" if a time is given; null if no date
+  "grade_weight": number | null // percent of final grade as an integer, or null
+}
+Rules:
+- Include assignments, exams, quizzes, projects, and other graded or scheduled deliverables.
+- Do NOT invent dates. If a date is not stated, use null.
+- If the year is not explicit, infer it from the syllabus term if possible; otherwise null the date.
+- Map each item to the closest "type" value; use "other" if none fit.
+Return [] if nothing is found.`
+
+/**
+ * Reads the syllabus file linked to a course, asks Claude to extract a list of
+ * proposed course events, stores them on syllabuses.parsed_data, and returns
+ * them for the user to verify. Does NOT create any courseevents.
+ */
+export async function parseSyllabus(input: {
+  course_id: string
+}): Promise<{ events: ProposedEvent[] } | { error: string }> {
+  const apiKey = process.env.ANTHROPIC_API_KEY
+  if (!apiKey) {
+    return {
+      error:
+        'ANTHROPIC_API_KEY is not set. Add it to your environment to enable parsing.',
+    }
+  }
+
+  const supabase = await createClient()
+
+  const { data: course } = await supabase
+    .from('courses')
+    .select('syllabus_id')
+    .eq('course_id', input.course_id)
+    .single()
+  if (!course?.syllabus_id) return { error: 'No syllabus linked to this course.' }
+
+  const { data: syl } = await supabase
+    .from('syllabuses')
+    .select('file')
+    .eq('syllabus_id', course.syllabus_id)
+    .single()
+  if (!syl?.file) return { error: 'Syllabus file not found.' }
+
+  const { data: blob, error: dlErr } = await supabase.storage
+    .from('syllabuses')
+    .download(syl.file)
+  if (dlErr || !blob) {
+    return { error: dlErr?.message ?? 'Could not download the syllabus file.' }
+  }
+
+  const buf = Buffer.from(await blob.arrayBuffer())
+  const lower = syl.file.toLowerCase()
+
+  const content: any[] = []
+  if (lower.endsWith('.pdf')) {
+    content.push({
+      type: 'document',
+      source: {
+        type: 'base64',
+        media_type: 'application/pdf',
+        data: buf.toString('base64'),
+      },
+    })
+  } else if (/\.(txt|md)$/.test(lower)) {
+    content.push({
+      type: 'text',
+      text: `Syllabus contents:\n\n${buf.toString('utf-8')}`,
+    })
+  } else {
+    return {
+      error:
+        'Automatic parsing currently supports PDF or text syllabi. Please upload a PDF.',
+    }
+  }
+  content.push({ type: 'text', text: EXTRACTION_PROMPT })
+
+  let resp: Response
+  try {
+    resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 4000,
+        messages: [{ role: 'user', content }],
+      }),
+    })
+  } catch (e: any) {
+    return { error: `Request to the model failed: ${e?.message ?? 'unknown'}` }
+  }
+
+  if (!resp.ok) {
+    const t = await resp.text()
+    return { error: `Parsing failed (${resp.status}). ${t.slice(0, 200)}` }
+  }
+
+  const data = await resp.json()
+  const text: string = (data.content ?? [])
+    .filter((b: any) => b.type === 'text')
+    .map((b: any) => b.text)
+    .join('\n')
+
+  let parsed: ProposedEvent[] = []
+  try {
+    const start = text.indexOf('[')
+    const end = text.lastIndexOf(']')
+    parsed = JSON.parse(text.slice(start, end + 1))
+  } catch {
+    return { error: 'Could not read a valid list of events from the syllabus.' }
+  }
+
+  const events = parsed
+    .map((e) => normalize(e))
+    .filter((e): e is ProposedEvent => !!e && !!e.title)
+
+  // Persist proposals so they survive a reload (still not imported).
+  await supabase
+    .from('syllabuses')
+    .update({
+      parsed_data: {
+        status: 'parsed',
+        proposed: events,
+        parsed_at: new Date().toISOString(),
+      },
+      updated_at: new Date().toISOString(),
+    })
+    .eq('syllabus_id', course.syllabus_id)
+
+  return { events }
+}
+
+function normalize(e: any): ProposedEvent | null {
+  if (!e || typeof e.title !== 'string') return null
+  const type = (COURSE_EVENT_TYPES as readonly string[]).includes(e.type)
+    ? e.type
+    : 'other'
+  let due: string | null = null
+  if (typeof e.due_date === 'string' && e.due_date.trim()) {
+    due = /^\d{4}-\d{2}-\d{2}$/.test(e.due_date.trim())
+      ? `${e.due_date.trim()}T23:59`
+      : e.due_date.trim()
+  }
+  const weight =
+    e.grade_weight === null || e.grade_weight === undefined
+      ? null
+      : Number(e.grade_weight)
+  return {
+    title: e.title.trim(),
+    type,
+    due_date: due,
+    grade_weight: Number.isFinite(weight as number) ? (weight as number) : null,
+  }
+}
+
+/**
+ * Creates the approved (user-verified) events as courseevents rows.
+ */
+export async function importCourseEvents(input: {
+  course_id: string
+  events: ProposedEvent[]
+}): Promise<{ ok: true; count: number } | { error: string }> {
+  const supabase = await createClient()
+
+  const rows = input.events
+    .filter((e) => e.title.trim())
+    .map((e) => ({
+      course_id: input.course_id,
+      type: e.type,
+      title: e.title.trim(),
+      due_date: e.due_date ? new Date(e.due_date).toISOString() : null,
+      grade_weight: e.grade_weight ?? null,
+    }))
+
+  if (rows.length === 0) return { error: 'No events selected to import.' }
+
+  const { error } = await supabase.from('courseevents').insert(rows)
+  if (error) return { error: error.message }
+
+  // Mark the syllabus as imported.
+  const { data: course } = await supabase
+    .from('courses')
+    .select('syllabus_id')
+    .eq('course_id', input.course_id)
+    .single()
+  if (course?.syllabus_id) {
+    await supabase
+      .from('syllabuses')
+      .update({
+        parsed_data: {
+          status: 'imported',
+          imported_count: rows.length,
+          imported_at: new Date().toISOString(),
+        },
+        updated_at: new Date().toISOString(),
+      })
+      .eq('syllabus_id', course.syllabus_id)
+  }
+
+  revalidatePath('/courses')
+  revalidatePath('/calendar')
+  return { ok: true, count: rows.length }
+}

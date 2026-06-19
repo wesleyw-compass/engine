@@ -1,0 +1,259 @@
+'use client'
+
+import { useRef, useState } from 'react'
+import s from './calendar.module.css'
+import type { CourseEvent, StudyBlock } from '@/lib/types'
+
+const START_HOUR = 7
+const END_HOUR = 22
+const HOUR_PX = 44
+const SNAP_MIN = 15
+const PX_PER_MIN = HOUR_PX / 60
+const TOTAL_PX = (END_HOUR - START_HOUR) * HOUR_PX
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+
+function ymd(d: Date) {
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+function addDays(d: Date, n: number) {
+  const x = new Date(d)
+  x.setDate(x.getDate() + n)
+  return x
+}
+function minutesOfDay(iso: string) {
+  const d = new Date(iso)
+  return d.getHours() * 60 + d.getMinutes()
+}
+function fmtHour(h: number) {
+  const am = h < 12 || h === 24
+  const hr = h % 12 === 0 ? 12 : h % 12
+  return `${hr} ${am ? 'AM' : 'PM'}`
+}
+function snap(min: number) {
+  return Math.round(min / SNAP_MIN) * SNAP_MIN
+}
+
+type DragState = {
+  block: StudyBlock
+  grabOffsetY: number
+  moved: boolean
+  topPx: number
+  col: number
+}
+
+export default function WeekGrid({
+  weekStart,
+  events,
+  studyBlocks,
+  colorOf,
+  onOpenBlock,
+  onOpenEvent,
+  onCreateAt,
+  onReschedule,
+}: {
+  weekStart: Date
+  events: CourseEvent[]
+  studyBlocks: StudyBlock[]
+  colorOf: (courseId: string) => string
+  onOpenBlock: (b: StudyBlock) => void
+  onOpenEvent: (e: CourseEvent) => void
+  onCreateAt: (iso: string) => void
+  onReschedule: (b: StudyBlock, newIso: string) => void
+}) {
+  const colsRef = useRef<HTMLDivElement>(null)
+  const [drag, setDrag] = useState<DragState | null>(null)
+  const dragRef = useRef<DragState | null>(null)
+  dragRef.current = drag
+
+  const todayKey = ymd(new Date())
+  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
+
+  function dayKey(d: Date) {
+    return ymd(d)
+  }
+  function blocksFor(d: Date) {
+    const k = dayKey(d)
+    return studyBlocks.filter((b) => ymd(new Date(b.scheduled_at)) === k)
+  }
+  function deadlinesFor(d: Date) {
+    const k = dayKey(d)
+    return events.filter((e) => e.due_date && ymd(new Date(e.due_date)) === k)
+  }
+
+  function colFromX(clientX: number) {
+    const rect = colsRef.current!.getBoundingClientRect()
+    const w = rect.width / 7
+    return Math.max(0, Math.min(6, Math.floor((clientX - rect.left) / w)))
+  }
+  function topFromY(clientY: number, grabOffsetY: number, height: number) {
+    const rect = colsRef.current!.getBoundingClientRect()
+    let top = clientY - rect.top - grabOffsetY
+    top = Math.max(0, Math.min(TOTAL_PX - height, top))
+    return top
+  }
+
+  function startBlockDrag(e: React.PointerEvent, block: StudyBlock) {
+    e.stopPropagation()
+    const target = e.currentTarget as HTMLElement
+    const rect = target.getBoundingClientRect()
+    const grabOffsetY = e.clientY - rect.top
+    const startMin = minutesOfDay(block.scheduled_at) - START_HOUR * 60
+    setDrag({
+      block,
+      grabOffsetY,
+      moved: false,
+      topPx: startMin * PX_PER_MIN,
+      col: days.findIndex((d) => ymd(d) === ymd(new Date(block.scheduled_at))),
+    })
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+  }
+
+  function onMove(e: PointerEvent) {
+    const d = dragRef.current
+    if (!d) return
+    const height = d.block.duration_minutes * PX_PER_MIN
+    const topPx = topFromY(e.clientY, d.grabOffsetY, height)
+    const col = colFromX(e.clientX)
+    const next = { ...d, topPx, col, moved: true }
+    dragRef.current = next
+    setDrag(next)
+  }
+
+  function onUp() {
+    window.removeEventListener('pointermove', onMove)
+    window.removeEventListener('pointerup', onUp)
+    const d = dragRef.current
+    if (!d) return
+    if (!d.moved) {
+      onOpenBlock(d.block)
+      setDrag(null)
+      return
+    }
+    const newMin = START_HOUR * 60 + snap(d.topPx / PX_PER_MIN)
+    const target = addDays(weekStart, d.col)
+    target.setHours(Math.floor(newMin / 60), newMin % 60, 0, 0)
+    onReschedule(d.block, target.toISOString())
+    setDrag(null)
+  }
+
+  function onColumnClick(e: React.MouseEvent, day: Date) {
+    // Ignore clicks that originated on a block (handled by the block itself).
+    if ((e.target as HTMLElement).closest('[data-block]')) return
+    const rect = colsRef.current!.getBoundingClientRect()
+    const y = e.clientY - rect.top
+    const min = START_HOUR * 60 + snap(y / PX_PER_MIN)
+    const target = new Date(day)
+    target.setHours(Math.floor(min / 60), min % 60, 0, 0)
+    onCreateAt(target.toISOString())
+  }
+
+  const hours = Array.from(
+    { length: END_HOUR - START_HOUR + 1 },
+    (_, i) => START_HOUR + i
+  )
+
+  return (
+    <div className={s.hourWrap}>
+      {/* Day headers + all-day deadlines */}
+      <div className={s.hourHead}>
+        <div className={s.gutterHead} />
+        {days.map((d, i) => (
+          <div
+            key={i}
+            className={`${s.dayHead} ${ymd(d) === todayKey ? s.dayHeadToday : ''}`}
+          >
+            <small>{WEEKDAYS[i]}</small>
+            <strong>{d.getDate()}</strong>
+            <div className={s.allDay}>
+              {deadlinesFor(d).map((ev) => (
+                <button
+                  key={ev.courseevent_id}
+                  className={`${s.chip} ${s.chipDeadline}`}
+                  style={{ ['--chip-color' as any]: colorOf(ev.course_id) }}
+                  onClick={() => onOpenEvent(ev)}
+                  title={`${ev.title} (${ev.type})`}
+                >
+                  <span className={s.dot} />
+                  <span className={s.chipLabel}>{ev.title}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Scrollable time grid */}
+      <div className={s.hourBody}>
+        <div className={s.gutter}>
+          {hours.map((h) => (
+            <div key={h} className={s.gutterCell} style={{ height: HOUR_PX }}>
+              <span>{fmtHour(h)}</span>
+            </div>
+          ))}
+        </div>
+
+        <div className={s.cols} ref={colsRef} style={{ height: TOTAL_PX }}>
+          {/* hour lines */}
+          {hours.slice(0, -1).map((h, i) => (
+            <div
+              key={h}
+              className={s.hourLine}
+              style={{ top: (i + 1) * HOUR_PX }}
+            />
+          ))}
+
+          {days.map((day, ci) => (
+            <div
+              key={ci}
+              className={s.dayCol}
+              onClick={(e) => onColumnClick(e, day)}
+            >
+              {blocksFor(day).map((b) => {
+                const isDragging = drag?.block.studyblock_id === b.studyblock_id
+                const height = b.duration_minutes * PX_PER_MIN
+                const top = isDragging
+                  ? drag!.topPx
+                  : (minutesOfDay(b.scheduled_at) - START_HOUR * 60) * PX_PER_MIN
+                const leftCol = isDragging ? drag!.col : ci
+                // When dragging across columns, render via translateX offset.
+                const colShift = isDragging ? leftCol - ci : 0
+                return (
+                  <div
+                    key={b.studyblock_id}
+                    data-block
+                    className={`${s.tile} ${b.completed_at ? s.tileDone : ''} ${
+                      isDragging ? s.tileDragging : ''
+                    }`}
+                    style={{
+                      top,
+                      height: Math.max(height, 18),
+                      ['--chip-color' as any]: colorOf(b.course_id),
+                      transform: colShift
+                        ? `translateX(${colShift * 100}%)`
+                        : undefined,
+                    }}
+                    onPointerDown={(e) => startBlockDrag(e, b)}
+                  >
+                    <span className={s.tileTime}>
+                      {new Date(b.scheduled_at).toLocaleTimeString([], {
+                        hour: 'numeric',
+                        minute: '2-digit',
+                      })}
+                    </span>
+                    <span className={s.tileLabel}>
+                      {b.completed_at ? '✓ ' : ''}
+                      {b.event_title ?? 'Study'}
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+      <p className={s.dragHint}>Tip: drag a study block to reschedule it. Click an empty slot to add one.</p>
+    </div>
+  )
+}

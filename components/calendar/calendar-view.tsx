@@ -1,25 +1,14 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import s from './calendar.module.css'
 import EntryModal, { type ModalState } from './entry-modal'
-import ProfileModal from './profile-modal'
+import WeekGrid from './week-grid'
+import { updateStudyBlock } from '@/app/calendar/actions'
 import type { Course, CourseEvent, StudyBlock } from '@/lib/types'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-const HOURS = Array.from({ length: 24 }, (_, h) => h)
-const HOUR_HEIGHT = 48 // px per hour in the week time grid
-
-function hourLabel(h: number) {
-  const ampm = h < 12 ? 'AM' : 'PM'
-  const hr = h % 12 === 0 ? 12 : h % 12
-  return `${hr} ${ampm}`
-}
-function minutesOfDay(iso: string) {
-  const d = new Date(iso)
-  return d.getHours() * 60 + d.getMinutes()
-}
 
 function ymd(d: Date) {
   const pad = (n: number) => String(n).padStart(2, '0')
@@ -61,31 +50,16 @@ export default function CalendarView({
   events,
   studyBlocks,
   userName,
-  firstName = '',
-  lastName = '',
-  hasProfile = false,
 }: {
   courses: Course[]
   events: CourseEvent[]
   studyBlocks: StudyBlock[]
   userName?: string
-  firstName?: string
-  lastName?: string
-  hasProfile?: boolean
 }) {
   const router = useRouter()
-  const [view, setView] = useState<'month' | 'week'>('week')
+  const [view, setView] = useState<'month' | 'week'>('month')
   const [cursor, setCursor] = useState(() => new Date())
   const [modal, setModal] = useState<ModalState | null>(null)
-  const [profileOpen, setProfileOpen] = useState(false)
-  const weekBodyRef = useRef<HTMLDivElement>(null)
-
-  // When the week view opens, scroll to a sensible part of the day.
-  useEffect(() => {
-    if (view === 'week' && weekBodyRef.current) {
-      weekBodyRef.current.scrollTop = 7 * HOUR_HEIGHT
-    }
-  }, [view, cursor])
 
   const colorOf = useMemo(() => {
     const m = new Map(courses.map((c) => [c.course_id, c.hex_color]))
@@ -108,6 +82,17 @@ export default function CalendarView({
 
   const todayKey = ymd(new Date())
   const refresh = () => router.refresh()
+
+  async function handleReschedule(block: StudyBlock, newIso: string) {
+    await updateStudyBlock({
+      studyblock_id: block.studyblock_id,
+      scheduled_at: newIso,
+      duration_minutes: block.duration_minutes,
+      block_type: block.block_type,
+      prompt: block.prompt,
+    })
+    router.refresh()
+  }
 
   const monthLabel = cursor.toLocaleDateString([], {
     month: 'long',
@@ -169,6 +154,30 @@ export default function CalendarView({
     )
   }
 
+  if (courses.length === 0) {
+    return (
+      <div className={s.shell}>
+        <Toolbar
+          title="Calendar"
+          view={view}
+          setView={setView}
+          onPrev={() => step(-1)}
+          onNext={() => step(1)}
+          onToday={() => setCursor(new Date())}
+          onAdd={() => setModal({ kind: 'event' })}
+          label=""
+        />
+        <div className={s.empty}>
+          <h2>No courses yet</h2>
+          <p>
+            Once you’re enrolled in a course (a row in <code>usercourses</code>),
+            your events and study sessions will show up here.
+          </p>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className={s.shell}>
       <Toolbar
@@ -179,7 +188,6 @@ export default function CalendarView({
         onNext={() => step(1)}
         onToday={() => setCursor(new Date())}
         onAdd={() => setModal({ kind: 'study' })}
-        onProfile={hasProfile ? () => setProfileOpen(true) : undefined}
         label={view === 'month' ? monthLabel : weekLabel}
       />
 
@@ -234,103 +242,16 @@ export default function CalendarView({
           </div>
         </>
       ) : (
-        <div className={s.weekTime}>
-          <div className={s.weekTimeHead}>
-            <div className={s.gutterCorner} />
-            {Array.from({ length: 7 }).map((_, i) => {
-              const day = addDays(weekStart, i)
-              const key = ymd(day)
-              return (
-                <div
-                  key={key}
-                  className={`${s.weekTimeHeadCell} ${
-                    key === todayKey ? s.weekColToday : ''
-                  }`}
-                >
-                  <small>{WEEKDAYS[i]}</small>
-                  <strong>{day.getDate()}</strong>
-                </div>
-              )
-            })}
-          </div>
-          <div className={s.weekTimeBody} ref={weekBodyRef}>
-            <div className={s.gutter} style={{ height: 24 * HOUR_HEIGHT }}>
-              {HOURS.map((h) => (
-                <div
-                  key={h}
-                  className={s.gutterHour}
-                  style={{ height: HOUR_HEIGHT }}
-                >
-                  {h > 0 && <span>{hourLabel(h)}</span>}
-                </div>
-              ))}
-            </div>
-            {Array.from({ length: 7 }).map((_, i) => {
-              const day = addDays(weekStart, i)
-              const key = ymd(day)
-              const data = byDay.get(key)
-              const items = [
-                ...(data?.events ?? []).map((d) => ({
-                  type: 'event' as const,
-                  data: d,
-                })),
-                ...(data?.blocks ?? []).map((d) => ({
-                  type: 'block' as const,
-                  data: d,
-                })),
-              ]
-              return (
-                <div
-                  key={key}
-                  className={`${s.dayCol} ${key === todayKey ? s.dayColToday : ''}`}
-                  style={{ height: 24 * HOUR_HEIGHT }}
-                >
-                  {HOURS.map((h) => (
-                    <div
-                      key={h}
-                      className={s.hourLine}
-                      style={{ height: HOUR_HEIGHT }}
-                      onClick={() => {
-                        const slot = new Date(day)
-                        slot.setHours(h, 0, 0, 0)
-                        setModal({ kind: 'study', date: slot.toISOString() })
-                      }}
-                    />
-                  ))}
-                  {items.map((it) => {
-                    const iso =
-                      it.type === 'event'
-                        ? (it.data as CourseEvent).due_date
-                        : (it.data as StudyBlock).scheduled_at
-                    if (!iso) return null
-                    const top = (minutesOfDay(iso) / 60) * HOUR_HEIGHT
-                    const minutes =
-                      it.type === 'block'
-                        ? (it.data as StudyBlock).duration_minutes || 30
-                        : 30
-                    const height = Math.max(
-                      22,
-                      (minutes / 60) * HOUR_HEIGHT
-                    )
-                    return (
-                      <div
-                        key={
-                          it.type === 'event'
-                            ? `e-${(it.data as CourseEvent).courseevent_id}`
-                            : `b-${(it.data as StudyBlock).studyblock_id}`
-                        }
-                        className={s.weekEvent}
-                        style={{ top, height }}
-                      >
-                        {renderChip(it)}
-                      </div>
-                    )
-                  })}
-                </div>
-              )
-            })}
-          </div>
-        </div>
+        <WeekGrid
+          weekStart={weekStart}
+          events={events}
+          studyBlocks={studyBlocks}
+          colorOf={colorOf}
+          onOpenBlock={(b) => setModal({ kind: 'study', block: b })}
+          onOpenEvent={(ev) => setModal({ kind: 'event', event: ev })}
+          onCreateAt={(iso) => setModal({ kind: 'study', date: iso })}
+          onReschedule={handleReschedule}
+        />
       )}
 
       <div className={s.legend}>
@@ -354,15 +275,6 @@ export default function CalendarView({
           onSaved={refresh}
         />
       )}
-
-      {profileOpen && (
-        <ProfileModal
-          firstName={firstName}
-          lastName={lastName}
-          onClose={() => setProfileOpen(false)}
-          onSaved={refresh}
-        />
-      )}
     </div>
   )
 }
@@ -376,7 +288,6 @@ function Toolbar({
   onNext,
   onToday,
   onAdd,
-  onProfile,
 }: {
   title: string
   label: string
@@ -386,7 +297,6 @@ function Toolbar({
   onNext: () => void
   onToday: () => void
   onAdd: () => void
-  onProfile?: () => void
 }) {
   return (
     <div className={s.toolbar}>
@@ -412,11 +322,6 @@ function Toolbar({
           Week
         </button>
       </div>
-      {onProfile && (
-        <button className={s.todayBtn} onClick={onProfile}>
-          Profile
-        </button>
-      )}
       <button className={s.addBtn} onClick={onAdd}>
         + Add
       </button>

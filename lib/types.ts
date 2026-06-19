@@ -62,5 +62,5 @@ export const STUDY_BLOCK_TYPES = [
   'other',
 ] as const
 
-export const DEFAULT_COURSE_COLOR = '#2563eb'
+export const DEFAULT_COURSE_COLOR = '#6c4cf1'
 export const COMPLETION_POINTS = 10
