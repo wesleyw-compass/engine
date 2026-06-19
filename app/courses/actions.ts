@@ -1,6 +1,8 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
+import { getAppUser } from '@/lib/data/calendar'
+import { DEFAULT_COURSE_COLOR } from '@/lib/types'
 import { revalidatePath } from 'next/cache'
 
 type Result = { ok: true; syllabus_id: string } | { error: string }
@@ -64,3 +66,88 @@ export async function attachSyllabusToCourse(input: {
   revalidatePath('/courses')
   return { ok: true, syllabus_id: syl.syllabus_id }
 }
+
+// ---------- Schools & courses ----------
+
+type AddCourseResult = { ok: true; course_id: string } | { error: string }
+
+/**
+ * Creates a course for the signed-in user. The school is either an existing one
+ * (school_id) or a newly named one (newSchoolName), in which case a matching
+ * school is reused if one already exists or created otherwise. The user is then
+ * enrolled via a usercourses row carrying their chosen color.
+ */
+export async function addCourseForUser(input: {
+  school_id?: string | null
+  new_school_name?: string | null
+  name: string
+  start_date?: string | null
+  end_date?: string | null
+  hex_color?: string | null
+}): Promise<AddCourseResult> {
+  const courseName = input.name.trim()
+  if (!courseName) return { error: 'Course name is required.' }
+
+  const supabase = await createClient()
+  const appUser = await getAppUser()
+  if (!appUser) return { error: 'Not signed in.' }
+
+  // 1. Resolve the school.
+  let schoolId = input.school_id?.trim() || null
+  const newSchoolName = input.new_school_name?.trim() || null
+
+  if (!schoolId && newSchoolName) {
+    // Reuse an existing school with the same name (case-insensitive) if present.
+    const { data: existing } = await supabase
+      .from('schools')
+      .select('school_id')
+      .ilike('name', newSchoolName)
+      .limit(1)
+      .maybeSingle()
+
+    if (existing?.school_id) {
+      schoolId = existing.school_id as string
+    } else {
+      const { data: created, error: schoolErr } = await supabase
+        .from('schools')
+        .insert({ name: newSchoolName })
+        .select('school_id')
+        .single()
+      if (schoolErr || !created) {
+        return { error: schoolErr?.message ?? 'Could not create the school.' }
+      }
+      schoolId = created.school_id as string
+    }
+  }
+
+  if (!schoolId) return { error: 'Please choose or add a school.' }
+
+  // 2. Create the course.
+  const { data: course, error: courseErr } = await supabase
+    .from('courses')
+    .insert({
+      name: courseName,
+      school_id: schoolId,
+      start_date: input.start_date || null,
+      end_date: input.end_date || null,
+    })
+    .select('course_id')
+    .single()
+  if (courseErr || !course) {
+    return { error: courseErr?.message ?? 'Could not create the course.' }
+  }
+
+  // 3. Enroll the user in the course.
+  const { error: enrollErr } = await supabase.from('usercourses').insert({
+    user_id: appUser.user_id,
+    course_id: course.course_id,
+    hex_color: input.hex_color?.trim() || DEFAULT_COURSE_COLOR,
+  })
+  if (enrollErr) return { error: enrollErr.message }
+
+  revalidatePath('/courses')
+  revalidatePath('/calendar')
+  return { ok: true, course_id: course.course_id as string }
+}
+
+

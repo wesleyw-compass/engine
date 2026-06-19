@@ -2,6 +2,27 @@ import { createClient } from '@/lib/supabase/server'
 import { getAppUser } from '@/lib/data/calendar'
 import { DEFAULT_COURSE_COLOR } from '@/lib/types'
 
+export type SchoolOption = {
+  school_id: string
+  name: string
+}
+
+/**
+ * Lists every school so the user can pick an existing one when adding a course.
+ */
+export async function listSchools(): Promise<SchoolOption[]> {
+  const supabase = await createClient()
+  const { data } = await supabase
+    .from('schools')
+    .select('school_id, name')
+    .order('name', { ascending: true })
+
+  return (data ?? []).map((s: any) => ({
+    school_id: s.school_id as string,
+    name: s.name as string,
+  }))
+}
+
 export type CourseWithSyllabus = {
   course_id: string
   name: string

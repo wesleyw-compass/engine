@@ -1,7 +1,8 @@
 import { redirect } from 'next/navigation'
-import { getCoursesWithSyllabus } from '@/lib/data/courses'
+import { getCoursesWithSyllabus, listSchools } from '@/lib/data/courses'
 import SyllabusUpload from '@/components/courses/syllabus-upload'
 import SyllabusImport from '@/components/courses/syllabus-import'
+import AddCourse from '@/components/courses/add-course'
 import s from '@/components/courses/courses.module.css'
 
 export const dynamic = 'force-dynamic'
@@ -11,18 +12,25 @@ export default async function CoursesPage() {
   const { authUserId, courses } = await getCoursesWithSyllabus()
   if (!authUserId) redirect('/login')
 
+  const schools = await listSchools()
+
   return (
     <main className={s.shell}>
-      <h1 className={s.h1}>Courses &amp; syllabi</h1>
-      <p className={s.sub}>
-        Upload each course&rsquo;s syllabus to link it. Once linked, it can be
-        parsed into deadlines and study sessions.
-      </p>
+      <div className={s.headRow}>
+        <div>
+          <h1 className={s.h1}>Courses &amp; syllabi</h1>
+          <p className={s.sub}>
+            Upload each course&rsquo;s syllabus to link it. Once linked, it can be
+            parsed into deadlines and study sessions.
+          </p>
+        </div>
+        <AddCourse schools={schools} />
+      </div>
 
       {courses.length === 0 ? (
         <div className={s.empty}>
-          You&rsquo;re not enrolled in any courses yet. Once you have a row in{' '}
-          <code>usercourses</code>, your courses will appear here.
+          You&rsquo;re not enrolled in any courses yet. Use{' '}
+          <strong>Add course</strong> above to create your first one.
         </div>
       ) : (
         <ul className={s.list}>

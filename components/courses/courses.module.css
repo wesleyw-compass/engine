@@ -276,3 +276,67 @@
     display: none;
   }
 }
+
+/* ---------- Page header with action ---------- */
+.headRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+/* ---------- Add course form ---------- */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  flex: 1;
+  min-width: 0;
+}
+.fieldLabel {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.fieldInput {
+  height: 38px;
+  padding: 0 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-family: var(--font-body);
+  width: 100%;
+}
+.fieldInput:focus {
+  outline: none;
+  border-color: var(--violet);
+}
+.fieldRow {
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.fieldColor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.colorInput {
+  height: 38px;
+  width: 48px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+  cursor: pointer;
+}
+
