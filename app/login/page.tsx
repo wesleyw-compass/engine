@@ -1,7 +1,21 @@
 import AuthForm from '@/components/auth-form'
 import ThemeToggle from '@/components/theme-toggle'
+import { createClient } from '@/lib/supabase/server'
+import { redirect } from 'next/navigation'
 
-export default function LoginPage() {
+export const dynamic = 'force-dynamic'
+
+export default async function LoginPage() {
+  // If the session is already established (e.g. right after the OAuth round
+  // trip), don't show the form again — send the user straight into the app.
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (user) {
+    redirect('/')
+  }
+
   return (
     <main className="login-shell">
       {/* Brand / signature panel */}

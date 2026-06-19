@@ -15,11 +15,16 @@ export async function GET(request: Request) {
     const { error } = await supabase.auth.exchangeCodeForSession(code)
 
     if (!error) {
-      // Respect the load-balancer / proxy host in production.
+      // Prefer an explicit canonical origin so we always redirect back to the
+      // same host the session cookies were set on. Falls back to the proxy
+      // host (Vercel) and finally to the request origin.
+      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '')
       const forwardedHost = request.headers.get('x-forwarded-host')
       const isLocalEnv = process.env.NODE_ENV === 'development'
 
-      if (isLocalEnv) {
+      if (siteUrl && !isLocalEnv) {
+        return NextResponse.redirect(`${siteUrl}${next}`)
+      } else if (isLocalEnv) {
         return NextResponse.redirect(`${origin}${next}`)
       } else if (forwardedHost) {
         return NextResponse.redirect(`https://${forwardedHost}${next}`)

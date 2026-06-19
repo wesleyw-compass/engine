@@ -6,6 +6,17 @@ import { createClient } from '@/lib/supabase/client'
 
 type Mode = 'signin' | 'signup'
 
+// Use a single canonical origin for the whole OAuth round trip. Mismatched
+// hosts (e.g. a Vercel preview URL vs. the production domain) cause the PKCE
+// verifier cookie to be set on one host and read on another, which makes the
+// first sign-in attempt fail and forces a second click.
+function siteOrigin() {
+  return (
+    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '') ??
+    (typeof window !== 'undefined' ? window.location.origin : '')
+  )
+}
+
 export default function AuthForm() {
   const router = useRouter()
   const supabase = createClient()
@@ -34,7 +45,7 @@ export default function AuthForm() {
         options: {
           // Passed through to your handle_new_user() trigger via raw_user_meta_data
           data: { first_name: firstName, last_name: lastName },
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          emailRedirectTo: `${siteOrigin()}/auth/callback`,
         },
       })
       if (error) {
@@ -66,7 +77,7 @@ export default function AuthForm() {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
+        redirectTo: `${siteOrigin()}/auth/callback`,
       },
     })
     if (error) {
