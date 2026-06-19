@@ -46,6 +46,15 @@ export default async function CoursesPage() {
                   {c.school_name && (
                     <div className={s.school}>{c.school_name}</div>
                   )}
+                  {c.schedule.length > 0 && (
+                    <div className={s.scheduleList}>
+                      {c.schedule.map((line, i) => (
+                        <span key={i} className={s.scheduleChip}>
+                          {line}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
 

@@ -3,11 +3,15 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { addCourseForUser } from '@/app/courses/actions'
-import { DEFAULT_COURSE_COLOR } from '@/lib/types'
+import { DEFAULT_COURSE_COLOR, WEEKDAY_LABELS } from '@/lib/types'
 import type { SchoolOption } from '@/lib/data/courses'
 import s from './courses.module.css'
 
 const NEW_SCHOOL = '__new__'
+
+type MeetingRow = { days: number[]; start: string; end: string }
+
+const emptyMeeting = (): MeetingRow => ({ days: [], start: '', end: '' })
 
 export default function AddCourse({ schools }: { schools: SchoolOption[] }) {
   const router = useRouter()
@@ -23,6 +27,7 @@ export default function AddCourse({ schools }: { schools: SchoolOption[] }) {
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
   const [color, setColor] = useState(DEFAULT_COURSE_COLOR)
+  const [meetings, setMeetings] = useState<MeetingRow[]>([emptyMeeting()])
 
   const addingNewSchool = schoolId === NEW_SCHOOL
 
@@ -33,6 +38,7 @@ export default function AddCourse({ schools }: { schools: SchoolOption[] }) {
     setStartDate('')
     setEndDate('')
     setColor(DEFAULT_COURSE_COLOR)
+    setMeetings([emptyMeeting()])
     setError(null)
   }
 
@@ -40,6 +46,34 @@ export default function AddCourse({ schools }: { schools: SchoolOption[] }) {
     if (busy) return
     setOpen(false)
     reset()
+  }
+
+  function toggleDay(rowIndex: number, day: number) {
+    setMeetings((rows) =>
+      rows.map((r, i) => {
+        if (i !== rowIndex) return r
+        const days = r.days.includes(day)
+          ? r.days.filter((d) => d !== day)
+          : [...r.days, day].sort((a, b) => a - b)
+        return { ...r, days }
+      })
+    )
+  }
+
+  function updateMeeting(rowIndex: number, patch: Partial<MeetingRow>) {
+    setMeetings((rows) =>
+      rows.map((r, i) => (i === rowIndex ? { ...r, ...patch } : r))
+    )
+  }
+
+  function addMeeting() {
+    setMeetings((rows) => [...rows, emptyMeeting()])
+  }
+
+  function removeMeeting(rowIndex: number) {
+    setMeetings((rows) =>
+      rows.length === 1 ? [emptyMeeting()] : rows.filter((_, i) => i !== rowIndex)
+    )
   }
 
   async function submit(e: React.FormEvent) {
@@ -55,6 +89,25 @@ export default function AddCourse({ schools }: { schools: SchoolOption[] }) {
       return
     }
 
+    // Keep only meaningful rows; validate the ones the user actually filled in.
+    const filled = meetings.filter(
+      (m) => m.days.length > 0 || m.start || m.end
+    )
+    for (const m of filled) {
+      if (m.days.length === 0) {
+        setError('Pick at least one day for each meeting time.')
+        return
+      }
+      if (!m.start || !m.end) {
+        setError('Enter both a start and end time for each meeting time.')
+        return
+      }
+      if (m.end <= m.start) {
+        setError('Each meeting time must end after it starts.')
+        return
+      }
+    }
+
     setBusy(true)
     const res = await addCourseForUser({
       school_id: addingNewSchool ? null : schoolId,
@@ -63,6 +116,11 @@ export default function AddCourse({ schools }: { schools: SchoolOption[] }) {
       start_date: startDate || null,
       end_date: endDate || null,
       hex_color: color,
+      meetings: filled.map((m) => ({
+        days: m.days,
+        start_time: m.start,
+        end_time: m.end,
+      })),
     })
     setBusy(false)
 
@@ -74,6 +132,7 @@ export default function AddCourse({ schools }: { schools: SchoolOption[] }) {
     reset()
     router.refresh()
   }
+
 
   return (
     <>
@@ -151,7 +210,7 @@ export default function AddCourse({ schools }: { schools: SchoolOption[] }) {
 
               <div className={s.fieldRow}>
                 <label className={s.field}>
-                  <span className={s.fieldLabel}>Start date</span>
+                  <span className={s.fieldLabel}>Term starts</span>
                   <input
                     type="date"
                     className={s.fieldInput}
@@ -160,7 +219,7 @@ export default function AddCourse({ schools }: { schools: SchoolOption[] }) {
                   />
                 </label>
                 <label className={s.field}>
-                  <span className={s.fieldLabel}>End date</span>
+                  <span className={s.fieldLabel}>Term ends</span>
                   <input
                     type="date"
                     className={s.fieldInput}
@@ -177,6 +236,65 @@ export default function AddCourse({ schools }: { schools: SchoolOption[] }) {
                     onChange={(e) => setColor(e.target.value)}
                   />
                 </label>
+              </div>
+
+              <div className={s.schedule}>
+                <span className={s.fieldLabel}>Weekly schedule</span>
+                {meetings.map((m, i) => (
+                  <div key={i} className={s.meetingRow}>
+                    <div className={s.dayPicker}>
+                      {WEEKDAY_LABELS.map((label, day) => (
+                        <button
+                          key={day}
+                          type="button"
+                          className={`${s.dayBtn} ${
+                            m.days.includes(day) ? s.dayBtnOn : ''
+                          }`}
+                          onClick={() => toggleDay(i, day)}
+                          aria-pressed={m.days.includes(day)}
+                        >
+                          {label[0]}
+                        </button>
+                      ))}
+                    </div>
+                    <div className={s.meetingTimes}>
+                      <input
+                        type="time"
+                        className={s.timeInput}
+                        value={m.start}
+                        onChange={(e) =>
+                          updateMeeting(i, { start: e.target.value })
+                        }
+                        aria-label="Start time"
+                      />
+                      <span className={s.timeDash}>–</span>
+                      <input
+                        type="time"
+                        className={s.timeInput}
+                        value={m.end}
+                        onChange={(e) =>
+                          updateMeeting(i, { end: e.target.value })
+                        }
+                        aria-label="End time"
+                      />
+                      <button
+                        type="button"
+                        className={s.rowDel}
+                        onClick={() => removeMeeting(i)}
+                        aria-label="Remove meeting time"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  className={s.addRow}
+                  onClick={addMeeting}
+                >
+                  + Add another meeting time
+                </button>
               </div>
 
               {error && <div className={s.err}>{error}</div>}

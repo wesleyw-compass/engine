@@ -39,6 +39,31 @@ export type CalendarData = {
 }
 
 /**
+ * A recurring weekly meeting time for a course (e.g. "Mon 10:00–10:50").
+ * day_of_week is Monday-first: 0 = Monday … 6 = Sunday.
+ */
+export type CourseMeeting = {
+  coursemeeting_id: string
+  course_id: string
+  day_of_week: number
+  start_time: string // "HH:MM" or "HH:MM:SS"
+  end_time: string
+  location: string | null
+}
+
+// Monday-first weekday labels, indexed to day_of_week (0 = Monday).
+export const WEEKDAY_LABELS = [
+  'Mon',
+  'Tue',
+  'Wed',
+  'Thu',
+  'Fri',
+  'Sat',
+  'Sun',
+] as const
+
+
+/**
  * IMPORTANT: courseevents.type and studyblocks.block_type are Postgres ENUMs
  * (USER-DEFINED) in your schema. These lists must match the values defined in
  * your database, or inserts will fail. Adjust them to your actual enum values.

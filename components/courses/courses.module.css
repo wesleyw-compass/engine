@@ -340,3 +340,77 @@
   cursor: pointer;
 }
 
+/* ---------- Weekly schedule builder ---------- */
+.schedule {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.meetingRow {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+}
+.dayPicker {
+  display: inline-flex;
+  gap: 4px;
+}
+.dayBtn {
+  width: 30px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dayBtn:hover {
+  border-color: var(--ink-soft);
+}
+.dayBtnOn {
+  background: var(--violet);
+  border-color: var(--violet);
+  color: #fff;
+}
+.meetingTimes {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.timeInput {
+  height: 32px;
+  padding: 0 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-family: var(--font-body);
+}
+.timeInput:focus {
+  outline: none;
+  border-color: var(--violet);
+}
+.timeDash {
+  color: var(--ink-soft);
+}
+
+/* ---------- Schedule chips on the course card ---------- */
+.scheduleList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+}
+.scheduleChip {
+  font-size: 0.74rem;
+  color: var(--ink-soft);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.1rem 0.5rem;
+}
+

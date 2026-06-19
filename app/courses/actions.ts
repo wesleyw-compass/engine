@@ -84,6 +84,7 @@ export async function addCourseForUser(input: {
   start_date?: string | null
   end_date?: string | null
   hex_color?: string | null
+  meetings?: { days: number[]; start_time: string; end_time: string }[]
 }): Promise<AddCourseResult> {
   const courseName = input.name.trim()
   if (!courseName) return { error: 'Course name is required.' }
@@ -144,6 +145,27 @@ export async function addCourseForUser(input: {
     hex_color: input.hex_color?.trim() || DEFAULT_COURSE_COLOR,
   })
   if (enrollErr) return { error: enrollErr.message }
+
+  // 4. Record the weekly meeting schedule (one row per day a slot meets).
+  const meetingRows = (input.meetings ?? []).flatMap((m) => {
+    if (!m.start_time || !m.end_time) return []
+    if (m.end_time <= m.start_time) return []
+    return m.days
+      .filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
+      .map((d) => ({
+        course_id: course.course_id,
+        day_of_week: d,
+        start_time: m.start_time,
+        end_time: m.end_time,
+      }))
+  })
+
+  if (meetingRows.length > 0) {
+    const { error: meetErr } = await supabase
+      .from('coursemeetings')
+      .insert(meetingRows)
+    if (meetErr) return { error: meetErr.message }
+  }
 
   revalidatePath('/courses')
   revalidatePath('/calendar')
