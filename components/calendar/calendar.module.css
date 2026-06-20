@@ -182,6 +182,10 @@
   background: var(--violet);
   color: #fff;
 }
+.today {
+  border-color: var(--violet);
+  background: color-mix(in srgb, var(--violet) 7%, var(--paper));
+}
 .chips {
   display: flex;
   flex-direction: column;
@@ -554,7 +558,15 @@
   font-size: 1rem;
 }
 .dayHeadToday strong {
-  color: var(--violet);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--violet);
+  color: #fff;
 }
 .weekendHead {
   background: color-mix(in srgb, var(--ink) 4%, transparent);
@@ -641,6 +653,9 @@
 }
 .weekendCol {
   background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+.todayCol {
+  background: color-mix(in srgb, var(--violet) 8%, transparent);
 }
 .tile {
   position: absolute;
