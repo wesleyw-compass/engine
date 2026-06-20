@@ -35,7 +35,8 @@ function startOfMonthGrid(cursor: Date) {
 }
 function startOfWeek(cursor: Date) {
   const d = new Date(cursor)
-  d.setDate(d.getDate() - mondayIndex(d))
+  // Sunday-first week (0 = Sunday … 6 = Saturday).
+  d.setDate(d.getDate() - d.getDay())
   d.setHours(0, 0, 0, 0)
   return d
 }

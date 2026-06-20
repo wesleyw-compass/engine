@@ -6,14 +6,14 @@ import type { CourseEvent, StudyBlock } from '@/lib/types'
 
 const START_HOUR = 7
 const END_HOUR = 22
-const HOUR_PX = 44
+const HOUR_PX = 72
 const SNAP_MIN = 15
 const PX_PER_MIN = HOUR_PX / 60
 const TOTAL_PX = (END_HOUR - START_HOUR) * HOUR_PX
 // Default "work hours" band highlighted on the grid (8 AM – 5 PM).
 const WORK_START_HOUR = 8
 const WORK_END_HOUR = 17
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 function ymd(d: Date) {
   const p = (n: number) => String(n).padStart(2, '0')
@@ -170,7 +170,7 @@ export default function WeekGrid({
           <div
             key={i}
             className={`${s.dayHead} ${ymd(d) === todayKey ? s.dayHeadToday : ''} ${
-              i >= 5 ? s.weekendHead : ''
+              i === 0 || i === 6 ? s.weekendHead : ''
             }`}
           >
             <small>{WEEKDAYS[i]}</small>
@@ -246,7 +246,7 @@ export default function WeekGrid({
           {days.map((day, ci) => (
             <div
               key={ci}
-              className={`${s.dayCol} ${ci >= 5 ? s.weekendCol : ''}`}
+              className={`${s.dayCol} ${ci === 0 || ci === 6 ? s.weekendCol : ''}`}
               onClick={(e) => onColumnClick(e, day)}
             >
               {blocksFor(day).map((b) => {
