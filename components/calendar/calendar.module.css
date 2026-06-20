@@ -5,6 +5,33 @@
   padding: 1.75rem 1.5rem 3rem;
 }
 
+/* App nav */
+.appNav {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1.25rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.navLink {
+  height: 34px;
+  padding: 0 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+.navLink:hover {
+  border-color: var(--ink-soft);
+}
+
 /* Toolbar */
 .toolbar {
   display: flex;

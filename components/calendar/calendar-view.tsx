@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
+import ThemeToggle from '@/components/theme-toggle'
 import s from './calendar.module.css'
 import EntryModal, { type ModalState } from './entry-modal'
 import WeekGrid from './week-grid'
@@ -157,6 +159,22 @@ export default function CalendarView({
 
   return (
     <div className={s.shell}>
+      <nav className={s.appNav}>
+        <Link href="/courses" className={s.navLink}>
+          Courses &amp; syllabi
+        </Link>
+        <Link href="/profile" className={s.navLink}>
+          Profile
+        </Link>
+        <div className={s.spacer} />
+        <ThemeToggle />
+        <form action="/auth/signout" method="post">
+          <button type="submit" className={s.navLink}>
+            Sign out
+          </button>
+        </form>
+      </nav>
+
       <Toolbar
         title={userName ? `${userName}’s calendar` : 'Calendar'}
         view={view}
