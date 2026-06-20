@@ -33,6 +33,10 @@ function fmtHour(h: number) {
   const hr = h % 12 === 0 ? 12 : h % 12
   return `${hr} ${am ? 'AM' : 'PM'}`
 }
+function fmtHalfHour(h: number) {
+  const hr = h % 12 === 0 ? 12 : h % 12
+  return `${hr}:30`
+}
 function snap(min: number) {
   return Math.round(min / SNAP_MIN) * SNAP_MIN
 }
@@ -193,6 +197,7 @@ export default function WeekGrid({
           {hours.map((h) => (
             <div key={h} className={s.gutterCell} style={{ height: HOUR_PX }}>
               <span>{fmtHour(h)}</span>
+              <span className={s.gutterHalf}>{fmtHalfHour(h)}</span>
             </div>
           ))}
         </div>
@@ -212,6 +217,14 @@ export default function WeekGrid({
               key={h}
               className={s.hourLine}
               style={{ top: (i + 1) * HOUR_PX }}
+            />
+          ))}
+          {/* half-hour lines */}
+          {hours.slice(0, -1).map((h, i) => (
+            <div
+              key={`half-${h}`}
+              className={s.halfHourLine}
+              style={{ top: i * HOUR_PX + HOUR_PX / 2 }}
             />
           ))}
 

@@ -554,6 +554,11 @@
   font-size: 0.62rem;
   color: var(--ink-soft);
 }
+.gutterCell .gutterHalf {
+  top: calc(50% - 7px);
+  font-size: 0.56rem;
+  opacity: 0.6;
+}
 .cols {
   position: relative;
   display: grid;
@@ -564,6 +569,14 @@
   left: 0;
   right: 0;
   border-top: 1px solid var(--line);
+  pointer-events: none;
+}
+.halfHourLine {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed var(--line);
+  opacity: 0.5;
   pointer-events: none;
 }
 .workHours {
