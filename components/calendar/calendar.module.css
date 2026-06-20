@@ -527,6 +527,13 @@
 .dayHeadToday strong {
   color: var(--violet);
 }
+.weekendHead {
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+.weekendHead small,
+.weekendHead strong {
+  opacity: 0.55;
+}
 .allDay {
   display: flex;
   flex-direction: column;
@@ -579,6 +586,14 @@
   opacity: 0.5;
   pointer-events: none;
 }
+.quarterHourLine {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dotted var(--line);
+  opacity: 0.35;
+  pointer-events: none;
+}
 .workHours {
   position: absolute;
   left: 0;
@@ -593,6 +608,9 @@
 }
 .dayCol:last-child {
   border-right: none;
+}
+.weekendCol {
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
 }
 .tile {
   position: absolute;

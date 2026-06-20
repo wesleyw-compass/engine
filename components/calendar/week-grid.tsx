@@ -169,7 +169,9 @@ export default function WeekGrid({
         {days.map((d, i) => (
           <div
             key={i}
-            className={`${s.dayHead} ${ymd(d) === todayKey ? s.dayHeadToday : ''}`}
+            className={`${s.dayHead} ${ymd(d) === todayKey ? s.dayHeadToday : ''} ${
+              i >= 5 ? s.weekendHead : ''
+            }`}
           >
             <small>{WEEKDAYS[i]}</small>
             <strong>{d.getDate()}</strong>
@@ -227,11 +229,24 @@ export default function WeekGrid({
               style={{ top: i * HOUR_PX + HOUR_PX / 2 }}
             />
           ))}
+          {/* quarter-hour lines (:15 and :45) */}
+          {hours.slice(0, -1).flatMap((h, i) => [
+            <div
+              key={`q1-${h}`}
+              className={s.quarterHourLine}
+              style={{ top: i * HOUR_PX + HOUR_PX / 4 }}
+            />,
+            <div
+              key={`q3-${h}`}
+              className={s.quarterHourLine}
+              style={{ top: i * HOUR_PX + (HOUR_PX * 3) / 4 }}
+            />,
+          ])}
 
           {days.map((day, ci) => (
             <div
               key={ci}
-              className={s.dayCol}
+              className={`${s.dayCol} ${ci >= 5 ? s.weekendCol : ''}`}
               onClick={(e) => onColumnClick(e, day)}
             >
               {blocksFor(day).map((b) => {
