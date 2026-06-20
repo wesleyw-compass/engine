@@ -38,8 +38,12 @@ export default async function HomePage() {
           Open calendar
         </Link>
 
-        <Link href="/courses" className="btn-ghost" style={{ display: 'inline-flex', marginBottom: '1.2rem', textDecoration: 'none' }}>
+        <Link href="/courses" className="btn-ghost" style={{ display: 'inline-flex', marginBottom: '0.7rem', textDecoration: 'none' }}>
           Courses &amp; syllabi
+        </Link>
+
+        <Link href="/profile" className="btn-ghost" style={{ display: 'inline-flex', marginBottom: '1.2rem', textDecoration: 'none' }}>
+          Profile settings
         </Link>
 
         <dl className="dash-meta">
