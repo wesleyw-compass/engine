@@ -501,6 +501,8 @@
   display: grid;
   grid-template-columns: 56px repeat(7, 1fr);
   border-bottom: 1px solid var(--line);
+  overflow-y: hidden;
+  scrollbar-gutter: stable;
 }
 .gutterHead {
   border-right: 1px solid var(--line);
@@ -546,6 +548,7 @@
   grid-template-columns: 56px 1fr;
   max-height: 64vh;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .gutter {
   border-right: 1px solid var(--line);
