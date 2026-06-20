@@ -10,6 +10,9 @@ const HOUR_PX = 44
 const SNAP_MIN = 15
 const PX_PER_MIN = HOUR_PX / 60
 const TOTAL_PX = (END_HOUR - START_HOUR) * HOUR_PX
+// Default "work hours" band highlighted on the grid (8 AM – 5 PM).
+const WORK_START_HOUR = 8
+const WORK_END_HOUR = 17
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 function ymd(d: Date) {
@@ -195,6 +198,14 @@ export default function WeekGrid({
         </div>
 
         <div className={s.cols} ref={colsRef} style={{ height: TOTAL_PX }}>
+          {/* default work-hours highlight (8 AM – 5 PM) */}
+          <div
+            className={s.workHours}
+            style={{
+              top: (WORK_START_HOUR - START_HOUR) * HOUR_PX,
+              height: (WORK_END_HOUR - WORK_START_HOUR) * HOUR_PX,
+            }}
+          />
           {/* hour lines */}
           {hours.slice(0, -1).map((h, i) => (
             <div

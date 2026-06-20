@@ -11,6 +11,7 @@ export type ProfileSettings = {
   first_name: string
   last_name: string
   email: string
+  time_zone: string
 }
 
 export async function getProfileSettings(): Promise<
@@ -24,7 +25,7 @@ export async function getProfileSettings(): Promise<
 
   const { data, error } = await supabase
     .from('users')
-    .select('first_name, last_name, email')
+    .select('first_name, last_name, email, time_zone')
     .eq('auth_id', user.id)
     .single()
   if (error) return { error: error.message }
@@ -33,12 +34,14 @@ export async function getProfileSettings(): Promise<
     first_name: (data?.first_name as string) ?? '',
     last_name: (data?.last_name as string) ?? '',
     email: (data?.email as string) ?? user.email ?? '',
+    time_zone: (data?.time_zone as string) ?? '',
   }
 }
 
 export async function updateProfileSettings(input: {
   first_name: string
   last_name: string
+  time_zone: string
 }): Promise<Result> {
   const supabase = await createClient()
   const {
@@ -48,6 +51,7 @@ export async function updateProfileSettings(input: {
 
   const first_name = input.first_name.trim()
   const last_name = input.last_name.trim()
+  const time_zone = input.time_zone.trim()
   if (!first_name) return { error: 'First name is required.' }
 
   const { error } = await supabase
@@ -55,6 +59,7 @@ export async function updateProfileSettings(input: {
     .update({
       first_name,
       last_name,
+      time_zone: time_zone || null,
       updated_at: now(),
     })
     .eq('auth_id', user.id)

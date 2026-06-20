@@ -29,6 +29,7 @@ export default async function ProfilePage() {
           firstName={profile.first_name}
           lastName={profile.last_name}
           email={profile.email}
+          timeZone={profile.time_zone}
         />
 
         <div style={{ marginTop: '1.6rem' }}>

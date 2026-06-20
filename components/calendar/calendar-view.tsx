@@ -154,30 +154,6 @@ export default function CalendarView({
     )
   }
 
-  if (courses.length === 0) {
-    return (
-      <div className={s.shell}>
-        <Toolbar
-          title="Calendar"
-          view={view}
-          setView={setView}
-          onPrev={() => step(-1)}
-          onNext={() => step(1)}
-          onToday={() => setCursor(new Date())}
-          onAdd={() => setModal({ kind: 'event' })}
-          label=""
-        />
-        <div className={s.empty}>
-          <h2>No courses yet</h2>
-          <p>
-            Once you’re enrolled in a course (a row in <code>usercourses</code>),
-            your events and study sessions will show up here.
-          </p>
-        </div>
-      </div>
-    )
-  }
-
   return (
     <div className={s.shell}>
       <Toolbar
@@ -187,9 +163,16 @@ export default function CalendarView({
         onPrev={() => step(-1)}
         onNext={() => step(1)}
         onToday={() => setCursor(new Date())}
-        onAdd={() => setModal({ kind: 'study' })}
+        onAdd={() => setModal({ kind: courses.length === 0 ? 'event' : 'study' })}
         label={view === 'month' ? monthLabel : weekLabel}
       />
+
+      {courses.length === 0 && (
+        <div className={s.emptyBanner}>
+          No courses yet — once you’re enrolled, your events and study sessions
+          will show up on this calendar.
+        </div>
+      )}
 
       {view === 'month' ? (
         <>
@@ -254,17 +237,19 @@ export default function CalendarView({
         />
       )}
 
-      <div className={s.legend}>
-        {courses.map((c) => (
-          <span key={c.course_id} className={s.legendItem}>
-            <span
-              className={s.legendSwatch}
-              style={{ background: c.hex_color }}
-            />
-            {c.name}
-          </span>
-        ))}
-      </div>
+      {courses.length > 0 && (
+        <div className={s.legend}>
+          {courses.map((c) => (
+            <span key={c.course_id} className={s.legendItem}>
+              <span
+                className={s.legendSwatch}
+                style={{ background: c.hex_color }}
+              />
+              {c.name}
+            </span>
+          ))}
+        </div>
+      )}
 
       {modal && (
         <EntryModal

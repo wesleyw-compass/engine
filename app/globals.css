@@ -341,7 +341,26 @@ button:disabled {
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
+.field select {
+  height: 44px;
+  padding: 0 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  font-size: 0.95rem;
+  font-family: var(--font-body);
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
 .field input:focus {
+  outline: none;
+  border-color: var(--violet);
+  box-shadow: 0 0 0 3px rgba(108, 76, 241, 0.15);
+}
+
+.field select:focus {
   outline: none;
   border-color: var(--violet);
   box-shadow: 0 0 0 3px rgba(108, 76, 241, 0.15);
