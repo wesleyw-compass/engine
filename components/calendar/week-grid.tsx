@@ -246,7 +246,9 @@ export default function WeekGrid({
           {days.map((day, ci) => (
             <div
               key={ci}
-              className={`${s.dayCol} ${ci === 0 || ci === 6 ? s.weekendCol : ''}`}
+              className={`${s.dayCol} ${ci === 0 || ci === 6 ? s.weekendCol : ''} ${
+                ymd(day) === todayKey ? s.todayCol : ''
+              }`}
               onClick={(e) => onColumnClick(e, day)}
             >
               {blocksFor(day).map((b) => {

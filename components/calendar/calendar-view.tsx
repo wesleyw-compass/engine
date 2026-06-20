@@ -108,6 +108,7 @@ export default function CalendarView({
   })} – ${addDays(weekStart, 6).toLocaleDateString([], {
     month: 'short',
     day: 'numeric',
+    year: 'numeric',
   })}`
 
   function step(dir: number) {
