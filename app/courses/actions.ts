@@ -1,6 +1,5 @@
 'use server'
 
-import { randomUUID } from 'node:crypto'
 import { createClient } from '@/lib/supabase/server'
 import { getAppUser } from '@/lib/data/calendar'
 import { DEFAULT_COURSE_COLOR } from '@/lib/types'
@@ -124,19 +123,34 @@ export async function addCourseForUser(input: {
 
   if (!schoolId) return { error: 'Please choose or add a school.' }
 
+  // Normalize the weekly meeting slots once, reused for the NOT-NULL
+  // courses.meeting_schedule column and the coursemeetings rows below.
+  const meetingSchedule = (input.meetings ?? []).flatMap((m) => {
+    if (!m.start_time || !m.end_time) return []
+    if (m.end_time <= m.start_time) return []
+    return m.days
+      .filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
+      .map((d) => ({
+        day_of_week: d,
+        start_time: m.start_time,
+        end_time: m.end_time,
+      }))
+  })
+
   // 2. Create the course.
   //
   // We generate the id ourselves and DO NOT call .select() here. Returning the
   // inserted row would force PostgREST to evaluate the SELECT policy on the new
   // course before the user's enrollment row exists, which fails RLS. Since we
   // already know the id, we can skip the round-trip entirely.
-  const courseId = randomUUID()
+  const courseId = crypto.randomUUID()
   const { error: courseErr } = await supabase.from('courses').insert({
     course_id: courseId,
     name: courseName,
     school_id: schoolId,
     start_date: input.start_date || null,
     end_date: input.end_date || null,
+    meeting_schedule: meetingSchedule,
   })
   if (courseErr) {
     return { error: courseErr.message ?? 'Could not create the course.' }
@@ -151,18 +165,12 @@ export async function addCourseForUser(input: {
   if (enrollErr) return { error: enrollErr.message }
 
   // 4. Record the weekly meeting schedule (one row per day a slot meets).
-  const meetingRows = (input.meetings ?? []).flatMap((m) => {
-    if (!m.start_time || !m.end_time) return []
-    if (m.end_time <= m.start_time) return []
-    return m.days
-      .filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
-      .map((d) => ({
-        course_id: courseId,
-        day_of_week: d,
-        start_time: m.start_time,
-        end_time: m.end_time,
-      }))
-  })
+  const meetingRows = meetingSchedule.map((m) => ({
+    course_id: courseId,
+    day_of_week: m.day_of_week,
+    start_time: m.start_time,
+    end_time: m.end_time,
+  }))
 
   if (meetingRows.length > 0) {
     const { error: meetErr } = await supabase
