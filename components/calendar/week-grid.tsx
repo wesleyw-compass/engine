@@ -324,6 +324,7 @@ export default function WeekGrid({
                         meeting={m}
                         courseName={nameOf(m.course_id)}
                         color={colorOf(m.course_id)}
+                        date={day}
                       />
                     )}
                   >

@@ -23,6 +23,15 @@ function clockLabel(t: string) {
   return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 }
 
+function fmtDate(d: Date) {
+  return d.toLocaleDateString([], {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  })
+}
+
 function Head({ color, title }: { color: string; title: string }) {
   return (
     <div className={s.hoverHead}>
@@ -106,10 +115,12 @@ export function MeetingDetails({
   meeting,
   courseName,
   color,
+  date,
 }: {
   meeting: CourseMeeting
   courseName: string
   color: string
+  date?: Date
 }) {
   return (
     <>
@@ -117,12 +128,15 @@ export function MeetingDetails({
       <span className={s.hoverBadge}>Class meeting</span>
       <div className={s.hoverMeta}>
         <Row
+          label="Date"
+          value={date ? fmtDate(date) : WEEKDAY_LABELS_FULL[meeting.day_of_week]}
+        />
+        <Row
           label="Time"
           value={`${clockLabel(meeting.start_time)}–${clockLabel(
             meeting.end_time
           )}`}
         />
-        <Row label="Day" value={WEEKDAY_LABELS_FULL[meeting.day_of_week]} />
         {meeting.location && <Row label="Location" value={meeting.location} />}
       </div>
     </>

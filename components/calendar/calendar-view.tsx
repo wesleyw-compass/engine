@@ -173,7 +173,11 @@ export default function CalendarView({
     setCursor(d)
   }
 
-  function renderChip(entry: { type: 'block' | 'event' | 'meeting'; data: any }) {
+  function renderChip(entry: {
+    type: 'block' | 'event' | 'meeting'
+    data: any
+    date?: Date
+  }) {
     if (entry.type === 'meeting') {
       const m: CourseMeeting = entry.data
       return (
@@ -186,6 +190,7 @@ export default function CalendarView({
               meeting={m}
               courseName={nameOf(m.course_id)}
               color={colorOf(m.course_id)}
+              date={entry.date}
             />
           )}
         >
@@ -299,7 +304,11 @@ export default function CalendarView({
                 (m) => m.day_of_week === dow && activeOn(m.course_id, key)
               )
               const items = [
-                ...dayMeetings.map((d) => ({ type: 'meeting' as const, data: d })),
+                ...dayMeetings.map((d) => ({
+                  type: 'meeting' as const,
+                  data: d,
+                  date: day,
+                })),
                 ...(data?.events ?? []).map((d) => ({ type: 'event' as const, data: d })),
                 ...(data?.blocks ?? []).map((d) => ({ type: 'block' as const, data: d })),
               ]
