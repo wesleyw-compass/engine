@@ -284,6 +284,57 @@
   border-color: var(--ink-soft);
 }
 
+/* ---------- Parsed syllabus preview ---------- */
+.kvList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 1.1rem;
+}
+.kvDesc {
+  margin: 0 0 0.3rem;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.kvRow {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  gap: 0.6rem;
+  align-items: baseline;
+  font-size: 0.86rem;
+}
+.kvKey {
+  color: var(--ink-soft);
+  font-weight: 600;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.kvVal {
+  color: var(--ink);
+  line-height: 1.45;
+}
+.previewSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.previewCell {
+  font-size: 0.84rem;
+  color: var(--ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .kvRow {
+    grid-template-columns: 1fr;
+    gap: 0.1rem;
+  }
+}
+
 @media (max-width: 640px) {
   .previewRow {
     grid-template-columns: 1fr 1fr;

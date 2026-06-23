@@ -5,6 +5,7 @@ import SyllabusUpload from '@/components/courses/syllabus-upload'
 import SyllabusImport from '@/components/courses/syllabus-import'
 import AddCourse from '@/components/courses/add-course'
 import EditCourse from '@/components/courses/edit-course'
+import SyllabusPreview from '@/components/courses/syllabus-preview'
 import s from '@/components/courses/courses.module.css'
 
 export const dynamic = 'force-dynamic'
@@ -100,6 +101,8 @@ export default async function CoursesPage() {
                 />
 
                 {c.syllabus && <SyllabusImport courseId={c.course_id} />}
+
+                {c.syllabus && <SyllabusPreview courseId={c.course_id} />}
 
                 <EditCourse course={c} schools={schools} />
               </div>

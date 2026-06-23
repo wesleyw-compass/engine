@@ -11,20 +11,57 @@ export type ProposedEvent = {
   grade_weight: number | null
 }
 
-const EXTRACTION_PROMPT = `You are extracting graded items and key dates from a course syllabus.
-Return ONLY a JSON array (no prose, no markdown fences). Each element:
+// High-level course context extracted from the syllabus.
+export type ParsedSummary = {
+  instructor: string | null
+  contact: string | null
+  meeting_times: string | null
+  location: string | null
+  grading: string | null
+  textbooks: string[]
+  description: string | null
+}
+
+// The full blob stored on syllabuses.parsed_data.
+export type ParsedData = {
+  status?: string
+  original_name?: string | null
+  uploaded_at?: string | null
+  parsed_at?: string | null
+  imported_at?: string | null
+  imported_count?: number | null
+  summary?: ParsedSummary | null
+  proposed?: ProposedEvent[]
+}
+
+const EXTRACTION_PROMPT = `You are extracting key information from a course syllabus.
+Return ONLY a JSON object (no prose, no markdown fences) with this exact shape:
 {
-  "title": string,              // e.g. "Midterm Exam 1", "Problem Set 3"
-  "type": one of ${JSON.stringify(COURSE_EVENT_TYPES)},
-  "due_date": string | null,    // "YYYY-MM-DD" or "YYYY-MM-DDTHH:mm" if a time is given; null if no date
-  "grade_weight": number | null // percent of final grade as an integer, or null
+  "summary": {
+    "instructor": string | null,     // instructor name(s)
+    "contact": string | null,        // email or contact info
+    "meeting_times": string | null,  // when the class meets, as written
+    "location": string | null,       // room / building / online
+    "grading": string | null,        // short grading breakdown or policy
+    "textbooks": string[],           // required texts; [] if none stated
+    "description": string | null     // 1-2 sentence course overview
+  },
+  "events": [
+    {
+      "title": string,               // e.g. "Midterm Exam 1", "Problem Set 3"
+      "type": one of ${JSON.stringify(COURSE_EVENT_TYPES)},
+      "due_date": string | null,     // "YYYY-MM-DD" or "YYYY-MM-DDTHH:mm"; null if none
+      "grade_weight": number | null  // percent of final grade as an integer, or null
+    }
+  ]
 }
 Rules:
-- Include assignments, exams, quizzes, projects, and other graded or scheduled deliverables.
+- For "events", include assignments, exams, quizzes, projects, and other graded or scheduled deliverables.
 - Do NOT invent dates. If a date is not stated, use null.
 - If the year is not explicit, infer it from the syllabus term if possible; otherwise null the date.
 - Map each item to the closest "type" value; use "other" if none fit.
-Return [] if nothing is found.`
+- Use null (or [] for textbooks) for any field not present in the syllabus.
+Return {"summary": {...}, "events": []} if little is found.`
 
 /**
  * Reads the syllabus file linked to a course, asks Claude to extract a list of
@@ -33,7 +70,7 @@ Return [] if nothing is found.`
  */
 export async function parseSyllabus(input: {
   course_id: string
-}): Promise<{ events: ProposedEvent[] } | { error: string }> {
+}): Promise<{ events: ProposedEvent[]; summary: ParsedSummary } | { error: string }> {
   const apiKey = process.env.ANTHROPIC_API_KEY
   if (!apiKey) {
     return {
@@ -53,7 +90,7 @@ export async function parseSyllabus(input: {
 
   const { data: syl } = await supabase
     .from('syllabuses')
-    .select('file')
+    .select('file, parsed_data')
     .eq('syllabus_id', course.syllabus_id)
     .single()
   if (!syl?.file) return { error: 'Syllabus file not found.' }
@@ -83,10 +120,29 @@ export async function parseSyllabus(input: {
       type: 'text',
       text: `Syllabus contents:\n\n${buf.toString('utf-8')}`,
     })
+  } else if (lower.endsWith('.docx')) {
+    // Extract the raw text from the Word document, then treat it as text.
+    let docText = ''
+    try {
+      const mammoth = (await import('mammoth')).default
+      const result = await mammoth.extractRawText({ buffer: buf })
+      docText = result.value ?? ''
+    } catch (e: any) {
+      return {
+        error: `Could not read the Word document: ${e?.message ?? 'unknown'}`,
+      }
+    }
+    if (!docText.trim()) {
+      return { error: 'The Word document appears to be empty or unreadable.' }
+    }
+    content.push({
+      type: 'text',
+      text: `Syllabus contents:\n\n${docText}`,
+    })
   } else {
     return {
       error:
-        'Automatic parsing currently supports PDF or text syllabi. Please upload a PDF.',
+        'Automatic parsing supports PDF, Word (.docx), or text syllabi. Legacy .doc files are not supported — please save as .docx or PDF.',
     }
   }
   content.push({ type: 'text', text: EXTRACTION_PROMPT })
@@ -121,33 +177,56 @@ export async function parseSyllabus(input: {
     .map((b: any) => b.text)
     .join('\n')
 
-  let parsed: ProposedEvent[] = []
+  let obj: any = {}
   try {
-    const start = text.indexOf('[')
-    const end = text.lastIndexOf(']')
-    parsed = JSON.parse(text.slice(start, end + 1))
+    const start = text.indexOf('{')
+    const end = text.lastIndexOf('}')
+    obj = JSON.parse(text.slice(start, end + 1))
   } catch {
-    return { error: 'Could not read a valid list of events from the syllabus.' }
+    return { error: 'Could not read valid data from the syllabus.' }
   }
 
-  const events = parsed
-    .map((e) => normalize(e))
-    .filter((e): e is ProposedEvent => !!e && !!e.title)
+  const rawEvents = Array.isArray(obj.events) ? obj.events : []
+  const events = rawEvents
+    .map((e: any) => normalize(e))
+    .filter((e: ProposedEvent | null): e is ProposedEvent => !!e && !!e.title)
+  const summary = normalizeSummary(obj.summary)
 
-  // Persist proposals so they survive a reload (still not imported).
+  // Persist proposals + context so they survive a reload (still not imported).
   await supabase
     .from('syllabuses')
     .update({
       parsed_data: {
+        ...((syl.parsed_data as ParsedData) ?? {}),
         status: 'parsed',
         proposed: events,
+        summary,
         parsed_at: new Date().toISOString(),
       },
       updated_at: new Date().toISOString(),
     })
     .eq('syllabus_id', course.syllabus_id)
 
-  return { events }
+  return { events, summary }
+}
+
+function normalizeSummary(s: any): ParsedSummary {
+  const str = (v: any) =>
+    typeof v === 'string' && v.trim() ? v.trim() : null
+  const textbooks = Array.isArray(s?.textbooks)
+    ? s.textbooks
+        .filter((b: any) => typeof b === 'string' && b.trim())
+        .map((b: string) => b.trim())
+    : []
+  return {
+    instructor: str(s?.instructor),
+    contact: str(s?.contact),
+    meeting_times: str(s?.meeting_times),
+    location: str(s?.location),
+    grading: str(s?.grading),
+    textbooks,
+    description: str(s?.description),
+  }
 }
 
 function normalize(e: any): ProposedEvent | null {
@@ -197,17 +276,23 @@ export async function importCourseEvents(input: {
   const { error } = await supabase.from('courseevents').insert(rows)
   if (error) return { error: error.message }
 
-  // Mark the syllabus as imported.
+  // Mark the syllabus as imported (preserving the parsed context/proposals).
   const { data: course } = await supabase
     .from('courses')
     .select('syllabus_id')
     .eq('course_id', input.course_id)
     .single()
   if (course?.syllabus_id) {
+    const { data: sylRow } = await supabase
+      .from('syllabuses')
+      .select('parsed_data')
+      .eq('syllabus_id', course.syllabus_id)
+      .single()
     await supabase
       .from('syllabuses')
       .update({
         parsed_data: {
+          ...((sylRow?.parsed_data as ParsedData) ?? {}),
           status: 'imported',
           imported_count: rows.length,
           imported_at: new Date().toISOString(),
@@ -220,4 +305,29 @@ export async function importCourseEvents(input: {
   revalidatePath('/courses')
   revalidatePath('/calendar')
   return { ok: true, count: rows.length }
+}
+
+/**
+ * Returns the stored parsed_data blob for a course's syllabus so the user can
+ * preview the extracted context and proposed events at any time.
+ */
+export async function getParsedSyllabus(input: {
+  course_id: string
+}): Promise<{ data: ParsedData | null } | { error: string }> {
+  const supabase = await createClient()
+
+  const { data: course } = await supabase
+    .from('courses')
+    .select('syllabus_id')
+    .eq('course_id', input.course_id)
+    .single()
+  if (!course?.syllabus_id) return { error: 'No syllabus linked to this course.' }
+
+  const { data: syl } = await supabase
+    .from('syllabuses')
+    .select('parsed_data')
+    .eq('syllabus_id', course.syllabus_id)
+    .single()
+
+  return { data: (syl?.parsed_data as ParsedData) ?? null }
 }
