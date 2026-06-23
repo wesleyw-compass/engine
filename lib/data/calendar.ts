@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import {
   type CalendarData,
   type Course,
+  type CourseMeeting,
   DEFAULT_COURSE_COLOR,
 } from '@/lib/types'
 
@@ -35,7 +36,7 @@ export async function getAppUser() {
 export async function getCalendarData(): Promise<CalendarData> {
   const supabase = await createClient()
   const appUser = await getAppUser()
-  if (!appUser) return { courses: [], events: [], studyBlocks: [] }
+  if (!appUser) return { courses: [], events: [], studyBlocks: [], meetings: [] }
 
   // Enrolled courses, with the per-user color and school name.
   const { data: enrollments } = await supabase
@@ -57,7 +58,7 @@ export async function getCalendarData(): Promise<CalendarData> {
 
   const courseIds = courses.map((c) => c.course_id)
   if (courseIds.length === 0) {
-    return { courses, events: [], studyBlocks: [] }
+    return { courses, events: [], studyBlocks: [], meetings: [] }
   }
 
   // Course events (assignments, exams, etc.) for those courses.
@@ -91,5 +92,23 @@ export async function getCalendarData(): Promise<CalendarData> {
     points_awarded: b.points_awarded,
   }))
 
-  return { courses, events: events ?? [], studyBlocks }
+  // Recurring weekly class times for those courses.
+  const { data: rawMeetings } = await supabase
+    .from('coursemeetings')
+    .select(
+      'coursemeeting_id, course_id, day_of_week, start_time, end_time, location'
+    )
+    .in('course_id', courseIds)
+    .is('deleted_at', null)
+
+  const meetings: CourseMeeting[] = (rawMeetings ?? []).map((m: any) => ({
+    coursemeeting_id: m.coursemeeting_id,
+    course_id: m.course_id,
+    day_of_week: m.day_of_week,
+    start_time: m.start_time,
+    end_time: m.end_time,
+    location: m.location ?? null,
+  }))
+
+  return { courses, events: events ?? [], studyBlocks, meetings }
 }

@@ -8,7 +8,7 @@ import s from './calendar.module.css'
 import EntryModal, { type ModalState } from './entry-modal'
 import WeekGrid from './week-grid'
 import { updateStudyBlock } from '@/app/calendar/actions'
-import type { Course, CourseEvent, StudyBlock } from '@/lib/types'
+import type { Course, CourseEvent, CourseMeeting, StudyBlock } from '@/lib/types'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
@@ -24,6 +24,13 @@ function timeLabel(iso: string) {
     hour: 'numeric',
     minute: '2-digit',
   })
+}
+// Formats a "HH:MM" / "HH:MM:SS" wall-clock time into a friendly label.
+function clockLabel(t: string) {
+  const [h, m] = t.split(':')
+  const d = new Date()
+  d.setHours(Number(h), Number(m), 0, 0)
+  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 }
 // Monday-first weekday index (0 = Monday … 6 = Sunday).
 function mondayIndex(d: Date) {
@@ -52,11 +59,13 @@ export default function CalendarView({
   courses,
   events,
   studyBlocks,
+  meetings,
   userName,
 }: {
   courses: Course[]
   events: CourseEvent[]
   studyBlocks: StudyBlock[]
+  meetings: CourseMeeting[]
   userName?: string
 }) {
   const router = useRouter()
@@ -67,6 +76,11 @@ export default function CalendarView({
   const colorOf = useMemo(() => {
     const m = new Map(courses.map((c) => [c.course_id, c.hex_color]))
     return (id: string) => m.get(id) ?? 'var(--violet)'
+  }, [courses])
+
+  const nameOf = useMemo(() => {
+    const m = new Map(courses.map((c) => [c.course_id, c.name]))
+    return (id: string) => m.get(id) ?? 'Class'
   }, [courses])
 
   // Group entries by local day.
@@ -118,7 +132,23 @@ export default function CalendarView({
     setCursor(d)
   }
 
-  function renderChip(entry: { type: 'block' | 'event'; data: any }) {
+  function renderChip(entry: { type: 'block' | 'event' | 'meeting'; data: any }) {
+    if (entry.type === 'meeting') {
+      const m: CourseMeeting = entry.data
+      return (
+        <span
+          key={`m-${m.coursemeeting_id}`}
+          className={`${s.chip} ${s.chipMeeting}`}
+          style={{ ['--chip-color' as any]: colorOf(m.course_id) }}
+          title={`${nameOf(m.course_id)} · ${clockLabel(m.start_time)}–${clockLabel(
+            m.end_time
+          )}${m.location ? ` · ${m.location}` : ''}`}
+        >
+          <span className={s.chipTime}>{clockLabel(m.start_time)}</span>
+          <span className={s.chipLabel}>{nameOf(m.course_id)}</span>
+        </span>
+      )
+    }
     if (entry.type === 'event') {
       const ev: CourseEvent = entry.data
       return (
@@ -207,7 +237,10 @@ export default function CalendarView({
               const key = ymd(day)
               const inMonth = day.getMonth() === cursor.getMonth()
               const data = byDay.get(key)
+              const dow = (day.getDay() + 6) % 7
+              const dayMeetings = meetings.filter((m) => m.day_of_week === dow)
               const items = [
+                ...dayMeetings.map((d) => ({ type: 'meeting' as const, data: d })),
                 ...(data?.events ?? []).map((d) => ({ type: 'event' as const, data: d })),
                 ...(data?.blocks ?? []).map((d) => ({ type: 'block' as const, data: d })),
               ]
@@ -249,7 +282,9 @@ export default function CalendarView({
           weekStart={weekStart}
           events={events}
           studyBlocks={studyBlocks}
+          meetings={meetings}
           colorOf={colorOf}
+          nameOf={nameOf}
           onOpenBlock={(b) => setModal({ kind: 'study', block: b })}
           onOpenEvent={(ev) => setModal({ kind: 'event', event: ev })}
           onCreateAt={(iso) => setModal({ kind: 'study', date: iso })}

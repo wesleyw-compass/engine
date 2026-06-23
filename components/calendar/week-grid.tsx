@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react'
 import s from './calendar.module.css'
-import type { CourseEvent, StudyBlock } from '@/lib/types'
+import type { CourseEvent, CourseMeeting, StudyBlock } from '@/lib/types'
 
 const START_HOUR = 7
 const END_HOUR = 22
@@ -27,6 +27,17 @@ function addDays(d: Date, n: number) {
 function minutesOfDay(iso: string) {
   const d = new Date(iso)
   return d.getHours() * 60 + d.getMinutes()
+}
+// Minutes-since-midnight for a "HH:MM" / "HH:MM:SS" wall-clock string.
+function minutesOfClock(t: string) {
+  const [h, m] = t.split(':')
+  return Number(h) * 60 + Number(m)
+}
+function clockLabel(t: string) {
+  const [h, m] = t.split(':')
+  const d = new Date()
+  d.setHours(Number(h), Number(m), 0, 0)
+  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 }
 function fmtHour(h: number) {
   const am = h < 12 || h === 24
@@ -53,7 +64,9 @@ export default function WeekGrid({
   weekStart,
   events,
   studyBlocks,
+  meetings,
   colorOf,
+  nameOf,
   onOpenBlock,
   onOpenEvent,
   onCreateAt,
@@ -62,7 +75,9 @@ export default function WeekGrid({
   weekStart: Date
   events: CourseEvent[]
   studyBlocks: StudyBlock[]
+  meetings: CourseMeeting[]
   colorOf: (courseId: string) => string
+  nameOf: (courseId: string) => string
   onOpenBlock: (b: StudyBlock) => void
   onOpenEvent: (e: CourseEvent) => void
   onCreateAt: (iso: string) => void
@@ -86,6 +101,11 @@ export default function WeekGrid({
   function deadlinesFor(d: Date) {
     const k = dayKey(d)
     return events.filter((e) => e.due_date && ymd(new Date(e.due_date)) === k)
+  }
+  // Recurring class times land on a weekday (Monday-first 0–6 in the data).
+  function meetingsFor(d: Date) {
+    const dow = (d.getDay() + 6) % 7
+    return meetings.filter((m) => m.day_of_week === dow)
   }
 
   function colFromX(clientX: number) {
@@ -251,6 +271,38 @@ export default function WeekGrid({
               }`}
               onClick={(e) => onColumnClick(e, day)}
             >
+              {meetingsFor(day).map((m) => {
+                const startMin = minutesOfClock(m.start_time)
+                const endMin = minutesOfClock(m.end_time)
+                if (endMin <= START_HOUR * 60 || startMin >= END_HOUR * 60) {
+                  return null
+                }
+                const top =
+                  (Math.max(startMin, START_HOUR * 60) - START_HOUR * 60) *
+                  PX_PER_MIN
+                const bottom = Math.min(endMin, END_HOUR * 60)
+                const height =
+                  (bottom - Math.max(startMin, START_HOUR * 60)) * PX_PER_MIN
+                return (
+                  <div
+                    key={m.coursemeeting_id}
+                    className={s.meetingTile}
+                    style={{
+                      top,
+                      height: Math.max(height, 18),
+                      ['--chip-color' as any]: colorOf(m.course_id),
+                    }}
+                    title={`${nameOf(m.course_id)} · ${clockLabel(
+                      m.start_time
+                    )}–${clockLabel(m.end_time)}${
+                      m.location ? ` · ${m.location}` : ''
+                    }`}
+                  >
+                    <span className={s.tileTime}>{clockLabel(m.start_time)}</span>
+                    <span className={s.tileLabel}>{nameOf(m.course_id)}</span>
+                  </div>
+                )
+              })}
               {blocksFor(day).map((b) => {
                 const isDragging = drag?.block.studyblock_id === b.studyblock_id
                 const height = b.duration_minutes * PX_PER_MIN

@@ -36,6 +36,7 @@ export type CalendarData = {
   courses: Course[]
   events: CourseEvent[]
   studyBlocks: StudyBlock[]
+  meetings: CourseMeeting[]
 }
 
 /**

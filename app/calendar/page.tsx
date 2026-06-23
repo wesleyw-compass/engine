@@ -11,13 +11,14 @@ export default async function CalendarPage() {
   const appUser = await getAppUser()
   if (!appUser) redirect('/login')
 
-  const { courses, events, studyBlocks } = await getCalendarData()
+  const { courses, events, studyBlocks, meetings } = await getCalendarData()
 
   return (
     <CalendarView
       courses={courses}
       events={events}
       studyBlocks={studyBlocks}
+      meetings={meetings}
       userName={appUser.first_name}
     />
   )
