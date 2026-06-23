@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import Link from 'next/link'
 import { getCoursesWithSyllabus, listSchools } from '@/lib/data/courses'
 import SyllabusUpload from '@/components/courses/syllabus-upload'
 import SyllabusImport from '@/components/courses/syllabus-import'
@@ -16,6 +17,18 @@ export default async function CoursesPage() {
 
   return (
     <main className={s.shell}>
+      <Link
+        href="/calendar"
+        className="btn-ghost"
+        style={{
+          display: 'inline-flex',
+          textDecoration: 'none',
+          marginBottom: '1.25rem',
+        }}
+      >
+        ← Back to calendar
+      </Link>
+
       <div className={s.headRow}>
         <div>
           <h1 className={s.h1}>Courses &amp; syllabi</h1>
@@ -91,6 +104,27 @@ export default async function CoursesPage() {
           ))}
         </ul>
       )}
+
+      <div
+        style={{
+          marginTop: '2rem',
+          display: 'flex',
+          justifyContent: 'center',
+        }}
+      >
+        <Link
+          href="/calendar"
+          className="btn-primary"
+          style={{
+            display: 'inline-flex',
+            textDecoration: 'none',
+            width: 'auto',
+            padding: '0 1.4rem',
+          }}
+        >
+          Done — back to calendar
+        </Link>
+      </div>
     </main>
   )
 }
