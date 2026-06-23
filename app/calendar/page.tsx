@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { getAppUser, getCalendarData } from '@/lib/data/calendar'
 import CalendarView from '@/components/calendar/calendar-view'
+import { TooltipProvider } from '@/components/calendar/tooltip'
 
 export const metadata = { title: 'Calendar — Syllabus' }
 
@@ -14,12 +15,14 @@ export default async function CalendarPage() {
   const { courses, events, studyBlocks, meetings } = await getCalendarData()
 
   return (
-    <CalendarView
-      courses={courses}
-      events={events}
-      studyBlocks={studyBlocks}
-      meetings={meetings}
-      userName={appUser.first_name}
-    />
+    <TooltipProvider>
+      <CalendarView
+        courses={courses}
+        events={events}
+        studyBlocks={studyBlocks}
+        meetings={meetings}
+        userName={appUser.first_name}
+      />
+    </TooltipProvider>
   )
 }

@@ -3,6 +3,12 @@
 import { useRef, useState } from 'react'
 import s from './calendar.module.css'
 import type { CourseEvent, CourseMeeting, StudyBlock } from '@/lib/types'
+import { useTooltip } from './tooltip'
+import {
+  EventDetails,
+  MeetingDetails,
+  StudyBlockDetails,
+} from './item-details'
 
 const START_HOUR = 7
 const END_HOUR = 22
@@ -90,6 +96,14 @@ export default function WeekGrid({
   const dragRef = useRef<DragState | null>(null)
   dragRef.current = drag
 
+  const tip = useTooltip()
+  // Hover handlers that pop the shared details card for any calendar item.
+  const hover = (content: React.ReactNode) => ({
+    onMouseEnter: (e: React.MouseEvent<HTMLElement>) =>
+      tip?.show(content, e.currentTarget.getBoundingClientRect()),
+    onMouseLeave: () => tip?.hide(),
+  })
+
   const todayKey = ymd(new Date())
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
 
@@ -128,6 +142,7 @@ export default function WeekGrid({
 
   function startBlockDrag(e: React.PointerEvent, block: StudyBlock) {
     e.stopPropagation()
+    tip?.hide()
     const target = e.currentTarget as HTMLElement
     const rect = target.getBoundingClientRect()
     const grabOffsetY = e.clientY - rect.top
@@ -208,7 +223,13 @@ export default function WeekGrid({
                   className={`${s.chip} ${s.chipDeadline}`}
                   style={{ ['--chip-color' as any]: colorOf(ev.course_id) }}
                   onClick={() => onOpenEvent(ev)}
-                  title={`${ev.title} (${ev.type})`}
+                  {...hover(
+                    <EventDetails
+                      ev={ev}
+                      courseName={nameOf(ev.course_id)}
+                      color={colorOf(ev.course_id)}
+                    />
+                  )}
                 >
                   <span className={s.dot} />
                   <span className={s.chipLabel}>{ev.title}</span>
@@ -298,11 +319,13 @@ export default function WeekGrid({
                       height: Math.max(height, 18),
                       ['--chip-color' as any]: colorOf(m.course_id),
                     }}
-                    title={`${nameOf(m.course_id)} · ${clockLabel(
-                      m.start_time
-                    )}–${clockLabel(m.end_time)}${
-                      m.location ? ` · ${m.location}` : ''
-                    }`}
+                    {...hover(
+                      <MeetingDetails
+                        meeting={m}
+                        courseName={nameOf(m.course_id)}
+                        color={colorOf(m.course_id)}
+                      />
+                    )}
                   >
                     <span className={s.tileTime}>{clockLabel(m.start_time)}</span>
                     <span className={s.tileLabel}>{nameOf(m.course_id)}</span>
@@ -334,6 +357,13 @@ export default function WeekGrid({
                         : undefined,
                     }}
                     onPointerDown={(e) => startBlockDrag(e, b)}
+                    {...hover(
+                      <StudyBlockDetails
+                        block={b}
+                        courseName={nameOf(b.course_id)}
+                        color={colorOf(b.course_id)}
+                      />
+                    )}
                   >
                     <span className={s.tileTime}>
                       {new Date(b.scheduled_at).toLocaleTimeString([], {

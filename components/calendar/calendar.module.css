@@ -5,6 +5,78 @@
   padding: 1.75rem 1.5rem 3rem;
 }
 
+/* Hover details card */
+.hoverCard {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  width: max-content;
+  max-width: 280px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  padding: 0.7rem 0.8rem;
+  font-size: 0.8rem;
+  color: var(--ink);
+}
+.hoverHead {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.4rem;
+}
+.hoverDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.hoverTitle {
+  font-weight: 700;
+  font-size: 0.88rem;
+  line-height: 1.2;
+}
+.hoverBadge {
+  display: inline-block;
+  text-transform: capitalize;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ink-soft);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  border-radius: 999px;
+  padding: 1px 8px;
+  margin-bottom: 0.5rem;
+}
+.hoverMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+}
+.hoverRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  line-height: 1.3;
+}
+.hoverLabel {
+  color: var(--ink-soft);
+  flex-shrink: 0;
+}
+.hoverValue {
+  text-align: right;
+  font-weight: 500;
+}
+.hoverPrompt {
+  margin: 0.5rem 0 0;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-style: italic;
+  line-height: 1.35;
+}
+
 /* App nav */
 .appNav {
   display: flex;
@@ -725,7 +797,8 @@
   line-height: 1.15;
   overflow: hidden;
   z-index: 0;
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: default;
 }
 .dragHint {
   margin: 0;

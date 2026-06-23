@@ -63,6 +63,17 @@ export const WEEKDAY_LABELS = [
   'Sun',
 ] as const
 
+// Full weekday names, indexed to day_of_week (0 = Monday).
+export const WEEKDAY_LABELS_FULL = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+] as const
+
 
 /**
  * IMPORTANT: courseevents.type and studyblocks.block_type are Postgres ENUMs

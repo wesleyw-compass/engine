@@ -9,6 +9,12 @@ import EntryModal, { type ModalState } from './entry-modal'
 import WeekGrid from './week-grid'
 import { updateStudyBlock } from '@/app/calendar/actions'
 import type { Course, CourseEvent, CourseMeeting, StudyBlock } from '@/lib/types'
+import { useTooltip } from './tooltip'
+import {
+  EventDetails,
+  MeetingDetails,
+  StudyBlockDetails,
+} from './item-details'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
@@ -83,6 +89,17 @@ export default function CalendarView({
   const [view, setView] = useState<'month' | 'week'>('week')
   const [cursor, setCursor] = useState(() => new Date())
   const [modal, setModal] = useState<ModalState | null>(null)
+  const tip = useTooltip()
+
+  // Hover handlers that pop the shared details card for any calendar item.
+  const hover = (content: React.ReactNode) => ({
+    onMouseEnter: (e: React.MouseEvent<HTMLElement>) =>
+      tip?.show(content, e.currentTarget.getBoundingClientRect()),
+    onMouseLeave: () => tip?.hide(),
+    onFocus: (e: React.FocusEvent<HTMLElement>) =>
+      tip?.show(content, e.currentTarget.getBoundingClientRect()),
+    onBlur: () => tip?.hide(),
+  })
 
   const colorOf = useMemo(() => {
     const m = new Map(courses.map((c) => [c.course_id, c.hex_color]))
@@ -164,9 +181,13 @@ export default function CalendarView({
           key={`m-${m.coursemeeting_id}`}
           className={`${s.chip} ${s.chipMeeting}`}
           style={{ ['--chip-color' as any]: colorOf(m.course_id) }}
-          title={`${nameOf(m.course_id)} · ${clockLabel(m.start_time)}–${clockLabel(
-            m.end_time
-          )}${m.location ? ` · ${m.location}` : ''}`}
+          {...hover(
+            <MeetingDetails
+              meeting={m}
+              courseName={nameOf(m.course_id)}
+              color={colorOf(m.course_id)}
+            />
+          )}
         >
           <span className={s.chipTime}>{clockLabel(m.start_time)}</span>
           <span className={s.chipLabel}>{nameOf(m.course_id)}</span>
@@ -184,7 +205,13 @@ export default function CalendarView({
             e.stopPropagation()
             setModal({ kind: 'event', event: ev })
           }}
-          title={`${ev.title} (${ev.type})`}
+          {...hover(
+            <EventDetails
+              ev={ev}
+              courseName={nameOf(ev.course_id)}
+              color={colorOf(ev.course_id)}
+            />
+          )}
         >
           <span className={s.dot} />
           <span className={s.chipLabel}>{ev.title}</span>
@@ -201,7 +228,13 @@ export default function CalendarView({
           e.stopPropagation()
           setModal({ kind: 'study', block: b })
         }}
-        title={b.event_title ?? 'Study session'}
+        {...hover(
+          <StudyBlockDetails
+            block={b}
+            courseName={nameOf(b.course_id)}
+            color={colorOf(b.course_id)}
+          />
+        )}
       >
         <span className={s.chipTime}>{timeLabel(b.scheduled_at)}</span>
         <span className={s.chipLabel}>
