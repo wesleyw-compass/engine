@@ -1,5 +1,6 @@
 'use server'
 
+import { randomUUID } from 'node:crypto'
 import { createClient } from '@/lib/supabase/server'
 import { getAppUser } from '@/lib/data/calendar'
 import { DEFAULT_COURSE_COLOR } from '@/lib/types'
@@ -124,24 +125,27 @@ export async function addCourseForUser(input: {
   if (!schoolId) return { error: 'Please choose or add a school.' }
 
   // 2. Create the course.
-  const { data: course, error: courseErr } = await supabase
-    .from('courses')
-    .insert({
-      name: courseName,
-      school_id: schoolId,
-      start_date: input.start_date || null,
-      end_date: input.end_date || null,
-    })
-    .select('course_id')
-    .single()
-  if (courseErr || !course) {
-    return { error: courseErr?.message ?? 'Could not create the course.' }
+  //
+  // We generate the id ourselves and DO NOT call .select() here. Returning the
+  // inserted row would force PostgREST to evaluate the SELECT policy on the new
+  // course before the user's enrollment row exists, which fails RLS. Since we
+  // already know the id, we can skip the round-trip entirely.
+  const courseId = randomUUID()
+  const { error: courseErr } = await supabase.from('courses').insert({
+    course_id: courseId,
+    name: courseName,
+    school_id: schoolId,
+    start_date: input.start_date || null,
+    end_date: input.end_date || null,
+  })
+  if (courseErr) {
+    return { error: courseErr.message ?? 'Could not create the course.' }
   }
 
   // 3. Enroll the user in the course.
   const { error: enrollErr } = await supabase.from('usercourses').insert({
     user_id: appUser.user_id,
-    course_id: course.course_id,
+    course_id: courseId,
     hex_color: input.hex_color?.trim() || DEFAULT_COURSE_COLOR,
   })
   if (enrollErr) return { error: enrollErr.message }
@@ -153,7 +157,7 @@ export async function addCourseForUser(input: {
     return m.days
       .filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
       .map((d) => ({
-        course_id: course.course_id,
+        course_id: courseId,
         day_of_week: d,
         start_time: m.start_time,
         end_time: m.end_time,
@@ -169,7 +173,7 @@ export async function addCourseForUser(input: {
 
   revalidatePath('/courses')
   revalidatePath('/calendar')
-  return { ok: true, course_id: course.course_id as string }
+  return { ok: true, course_id: courseId }
 }
 
 
