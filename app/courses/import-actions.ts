@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { COURSE_EVENT_TYPES } from '@/lib/types'
+import { addCourseForUser, attachSyllabusToCourse } from './actions'
 
 export type ProposedEvent = {
   title: string
@@ -22,6 +23,23 @@ export type ParsedSummary = {
   description: string | null
 }
 
+// A recurring weekly meeting slot extracted from the syllabus.
+// days use the app's Monday-first indexing: 0 = Monday … 6 = Sunday.
+export type ParsedMeeting = {
+  days: number[]
+  start_time: string // "HH:MM"
+  end_time: string // "HH:MM"
+}
+
+// Course-level details extracted from the syllabus, enough to create a course.
+export type ParsedCourse = {
+  name: string | null
+  school: string | null
+  term_start: string | null // "YYYY-MM-DD"
+  term_end: string | null // "YYYY-MM-DD"
+  meetings: ParsedMeeting[]
+}
+
 // The full blob stored on syllabuses.parsed_data.
 export type ParsedData = {
   status?: string
@@ -37,6 +55,19 @@ export type ParsedData = {
 const EXTRACTION_PROMPT = `You are extracting key information from a course syllabus.
 Return ONLY a JSON object (no prose, no markdown fences) with this exact shape:
 {
+  "course": {
+    "name": string | null,           // the course title, e.g. "Intro to Computer Science"
+    "school": string | null,         // the university / institution name
+    "term_start": string | null,     // "YYYY-MM-DD" first day of the term, or null
+    "term_end": string | null,       // "YYYY-MM-DD" last day of the term, or null
+    "meetings": [                     // recurring weekly class meeting times
+      {
+        "days": number[],            // 0=Mon,1=Tue,2=Wed,3=Thu,4=Fri,5=Sat,6=Sun
+        "start_time": string,        // "HH:MM" in 24-hour time
+        "end_time": string           // "HH:MM" in 24-hour time
+      }
+    ]
+  },
   "summary": {
     "instructor": string | null,     // instructor name(s)
     "contact": string | null,        // email or contact info
@@ -56,54 +87,40 @@ Return ONLY a JSON object (no prose, no markdown fences) with this exact shape:
   ]
 }
 Rules:
+- For "course.meetings", group days that share the same start/end time into a single entry. Use [] if no recurring meeting time is stated.
+- For "course.name"/"course.school", use null if not clearly stated. Do NOT guess.
 - For "events", include assignments, exams, quizzes, projects, and other graded or scheduled deliverables.
 - Do NOT invent dates. If a date is not stated, use null.
 - If the year is not explicit, infer it from the syllabus term if possible; otherwise null the date.
 - Map each item to the closest "type" value; use "other" if none fit.
-- Use null (or [] for textbooks) for any field not present in the syllabus.
-Return {"summary": {...}, "events": []} if little is found.`
+- Use null (or [] for arrays) for any field not present in the syllabus.
+Return {"course": {...}, "summary": {...}, "events": []} if little is found.`
+
+type SupabaseClient = Awaited<ReturnType<typeof createClient>>
+
+type Extraction = {
+  events: ProposedEvent[]
+  summary: ParsedSummary
+  course: ParsedCourse
+}
 
 /**
- * Reads the syllabus file linked to a course, asks Claude to extract a list of
- * proposed course events, stores them on syllabuses.parsed_data, and returns
- * them for the user to verify. Does NOT create any courseevents.
+ * Downloads a syllabus file from Storage and turns it into the model "content"
+ * blocks (a PDF document, or extracted text for .docx / .txt / .md).
  */
-export async function parseSyllabus(input: {
-  course_id: string
-}): Promise<{ events: ProposedEvent[]; summary: ParsedSummary } | { error: string }> {
-  const apiKey = process.env.ANTHROPIC_API_KEY
-  if (!apiKey) {
-    return {
-      error:
-        'ANTHROPIC_API_KEY is not set. Add it to your environment to enable parsing.',
-    }
-  }
-
-  const supabase = await createClient()
-
-  const { data: course } = await supabase
-    .from('courses')
-    .select('syllabus_id')
-    .eq('course_id', input.course_id)
-    .single()
-  if (!course?.syllabus_id) return { error: 'No syllabus linked to this course.' }
-
-  const { data: syl } = await supabase
-    .from('syllabuses')
-    .select('file, parsed_data')
-    .eq('syllabus_id', course.syllabus_id)
-    .single()
-  if (!syl?.file) return { error: 'Syllabus file not found.' }
-
+async function buildContentFromFile(
+  supabase: SupabaseClient,
+  filePath: string
+): Promise<{ content: any[] } | { error: string }> {
   const { data: blob, error: dlErr } = await supabase.storage
     .from('syllabuses')
-    .download(syl.file)
+    .download(filePath)
   if (dlErr || !blob) {
     return { error: dlErr?.message ?? 'Could not download the syllabus file.' }
   }
 
   const buf = Buffer.from(await blob.arrayBuffer())
-  const lower = syl.file.toLowerCase()
+  const lower = filePath.toLowerCase()
 
   const content: any[] = []
   if (lower.endsWith('.pdf')) {
@@ -146,6 +163,23 @@ export async function parseSyllabus(input: {
     }
   }
   content.push({ type: 'text', text: EXTRACTION_PROMPT })
+  return { content }
+}
+
+/**
+ * Sends the prepared content to Claude and normalizes the JSON it returns into
+ * the course details, summary, and proposed events.
+ */
+async function runExtraction(
+  content: any[]
+): Promise<Extraction | { error: string }> {
+  const apiKey = process.env.ANTHROPIC_API_KEY
+  if (!apiKey) {
+    return {
+      error:
+        'ANTHROPIC_API_KEY is not set. Add it to your environment to enable parsing.',
+    }
+  }
 
   let resp: Response
   try {
@@ -190,7 +224,44 @@ export async function parseSyllabus(input: {
   const events = rawEvents
     .map((e: any) => normalize(e))
     .filter((e: ProposedEvent | null): e is ProposedEvent => !!e && !!e.title)
-  const summary = normalizeSummary(obj.summary)
+
+  return {
+    events,
+    summary: normalizeSummary(obj.summary),
+    course: normalizeCourse(obj.course),
+  }
+}
+
+/**
+ * Reads the syllabus file linked to a course, asks Claude to extract a list of
+ * proposed course events, stores them on syllabuses.parsed_data, and returns
+ * them for the user to verify. Does NOT create any courseevents.
+ */
+export async function parseSyllabus(input: {
+  course_id: string
+}): Promise<{ events: ProposedEvent[]; summary: ParsedSummary } | { error: string }> {
+  const supabase = await createClient()
+
+  const { data: course } = await supabase
+    .from('courses')
+    .select('syllabus_id')
+    .eq('course_id', input.course_id)
+    .single()
+  if (!course?.syllabus_id) return { error: 'No syllabus linked to this course.' }
+
+  const { data: syl } = await supabase
+    .from('syllabuses')
+    .select('file, parsed_data')
+    .eq('syllabus_id', course.syllabus_id)
+    .single()
+  if (!syl?.file) return { error: 'Syllabus file not found.' }
+
+  const built = await buildContentFromFile(supabase, syl.file)
+  if ('error' in built) return built
+
+  const result = await runExtraction(built.content)
+  if ('error' in result) return result
+  const { events, summary } = result
 
   // Persist proposals + context so they survive a reload (still not imported).
   await supabase
@@ -208,6 +279,70 @@ export async function parseSyllabus(input: {
     .eq('syllabus_id', course.syllabus_id)
 
   return { events, summary }
+}
+
+/**
+ * Parses an already-uploaded syllabus file (by Storage path) that is NOT yet
+ * linked to any course, returning the course details, context, and proposed
+ * events so the user can review them before a course is created. Writes nothing.
+ */
+export async function parseSyllabusUpload(input: {
+  file_path: string
+}): Promise<Extraction | { error: string }> {
+  const supabase = await createClient()
+
+  const built = await buildContentFromFile(supabase, input.file_path)
+  if ('error' in built) return built
+
+  return runExtraction(built.content)
+}
+
+function normalizeCourse(c: any): ParsedCourse {
+  const str = (v: any) =>
+    typeof v === 'string' && v.trim() ? v.trim() : null
+  const date = (v: any) => {
+    if (typeof v !== 'string') return null
+    const t = v.trim()
+    return /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : null
+  }
+  const meetings = Array.isArray(c?.meetings)
+    ? c.meetings
+        .map((m: any) => normalizeParsedMeeting(m))
+        .filter((m: ParsedMeeting | null): m is ParsedMeeting => !!m)
+    : []
+  return {
+    name: str(c?.name),
+    school: str(c?.school),
+    term_start: date(c?.term_start),
+    term_end: date(c?.term_end),
+    meetings,
+  }
+}
+
+function normalizeParsedMeeting(m: any): ParsedMeeting | null {
+  const time = (v: any): string | null => {
+    if (typeof v !== 'string') return null
+    const match = /^(\d{1,2}):(\d{2})/.exec(v.trim())
+    if (!match) return null
+    const hh = String(Math.min(23, Math.max(0, Number(match[1])))).padStart(2, '0')
+    return `${hh}:${match[2]}`
+  }
+  const start_time = time(m?.start_time)
+  const end_time = time(m?.end_time)
+  if (!start_time || !end_time || end_time <= start_time) return null
+
+  const days = Array.isArray(m?.days)
+    ? (Array.from(
+        new Set(
+          m.days
+            .map((d: any) => Number(d))
+            .filter((d: number) => Number.isInteger(d) && d >= 0 && d <= 6)
+        )
+      ) as number[]).sort((a, b) => a - b)
+    : []
+  if (days.length === 0) return null
+
+  return { days, start_time, end_time }
 }
 
 function normalizeSummary(s: any): ParsedSummary {
@@ -330,4 +465,65 @@ export async function getParsedSyllabus(input: {
     .single()
 
   return { data: (syl?.parsed_data as ParsedData) ?? null }
+}
+
+/**
+ * Creates a brand-new course (plus its weekly schedule) directly from an
+ * already-uploaded syllabus file, links the file to it, and optionally imports
+ * the verified events — all in one step. Used by the "Create from syllabus"
+ * flow where the user never filled in the manual add-course form.
+ */
+export async function createCourseFromSyllabus(input: {
+  file_path: string
+  file_name: string
+  name: string
+  school_id?: string | null
+  new_school_name?: string | null
+  start_date?: string | null
+  end_date?: string | null
+  hex_color?: string | null
+  meetings?: { days: number[]; start_time: string; end_time: string }[]
+  events: ProposedEvent[]
+  summary?: ParsedSummary | null
+}): Promise<
+  { ok: true; course_id: string; imported: number } | { error: string }
+> {
+  // 1. Create the course and its weekly meeting schedule.
+  const created = await addCourseForUser({
+    school_id: input.school_id ?? null,
+    new_school_name: input.new_school_name ?? null,
+    name: input.name,
+    start_date: input.start_date ?? null,
+    end_date: input.end_date ?? null,
+    hex_color: input.hex_color ?? null,
+    meetings: input.meetings,
+  })
+  if ('error' in created) return created
+
+  // 2. Link the uploaded file, carrying the parsed context/proposals so the
+  //    Preview view works without re-running the model.
+  const attached = await attachSyllabusToCourse({
+    course_id: created.course_id,
+    file_path: input.file_path,
+    file_name: input.file_name,
+    summary: input.summary ?? null,
+    proposed: input.events,
+  })
+  if ('error' in attached) return attached
+
+  // 3. Optionally import the verified events as courseevents.
+  let imported = 0
+  const events = input.events.filter((e) => e.title.trim())
+  if (events.length > 0) {
+    const res = await importCourseEvents({
+      course_id: created.course_id,
+      events,
+    })
+    if ('error' in res) return res
+    imported = res.count
+  }
+
+  revalidatePath('/courses')
+  revalidatePath('/calendar')
+  return { ok: true, course_id: created.course_id, imported }
 }

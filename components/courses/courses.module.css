@@ -352,6 +352,12 @@
   gap: 1rem;
   flex-wrap: wrap;
 }
+.headActions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
 
 /* ---------- Add course form ---------- */
 .form {

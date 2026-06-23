@@ -3,11 +3,26 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { addCourseForUser, updateCourseForUser } from '@/app/courses/actions'
-import { DEFAULT_COURSE_COLOR, WEEKDAY_LABELS } from '@/lib/types'
+import {
+  createCourseFromSyllabus,
+  type ProposedEvent,
+} from '@/app/courses/import-actions'
+import { COURSE_EVENT_TYPES, DEFAULT_COURSE_COLOR, WEEKDAY_LABELS } from '@/lib/types'
 import type { SchoolOption } from '@/lib/data/courses'
 import s from './courses.module.css'
 
 export const NEW_SCHOOL = '__new__'
+
+// Convert a stored due value to a datetime-local input value.
+function toLocalInput(v: string | null): string {
+  if (!v) return ''
+  const d = new Date(v)
+  if (isNaN(d.getTime())) return ''
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(
+    d.getHours()
+  )}:${p(d.getMinutes())}`
+}
 
 export type MeetingRow = { days: number[]; start: string; end: string }
 
@@ -25,18 +40,27 @@ export type CourseInitial = {
 }
 
 /**
- * Shared add/edit course dialog. Pre-populates from `initial`; on submit it
- * either creates a new course or updates `initial.course_id`.
+ * Shared add/edit/syllabus course dialog. Pre-populates from `initial`; on
+ * submit it creates a new course, updates `initial.course_id`, or (in
+ * `syllabus` mode) creates the course from an uploaded syllabus along with its
+ * verified events.
  */
 export default function CourseDialog({
   mode,
   schools,
   initial,
+  syllabus,
   onClose,
 }: {
-  mode: 'add' | 'edit'
+  mode: 'add' | 'edit' | 'syllabus'
   schools: SchoolOption[]
   initial: CourseInitial
+  syllabus?: {
+    file_path: string
+    file_name: string
+    summary: import('@/app/courses/import-actions').ParsedSummary | null
+    events: ProposedEvent[]
+  }
   onClose: () => void
 }) {
   const router = useRouter()
@@ -52,6 +76,26 @@ export default function CourseDialog({
   const [meetings, setMeetings] = useState<MeetingRow[]>(
     initial.meetings.length > 0 ? initial.meetings : [emptyMeeting()]
   )
+  const isSyllabus = mode === 'syllabus'
+  const [events, setEvents] = useState<ProposedEvent[]>(
+    (syllabus?.events ?? []).map((e) => ({
+      ...e,
+      due_date: toLocalInput(e.due_date),
+    }))
+  )
+
+  function updateEvent(i: number, patch: Partial<ProposedEvent>) {
+    setEvents((r) => r.map((row, idx) => (idx === i ? { ...row, ...patch } : row)))
+  }
+  function removeEvent(i: number) {
+    setEvents((r) => r.filter((_, idx) => idx !== i))
+  }
+  function addEvent() {
+    setEvents((r) => [
+      ...r,
+      { title: '', type: 'assignment', due_date: '', grade_weight: null },
+    ])
+  }
 
   const addingNewSchool = schoolId === NEW_SCHOOL
 
@@ -139,6 +183,21 @@ export default function CourseDialog({
             course_id: initial.course_id!,
             ...payload,
           })
+        : mode === 'syllabus'
+        ? await createCourseFromSyllabus({
+            ...payload,
+            file_path: syllabus!.file_path,
+            file_name: syllabus!.file_name,
+            summary: syllabus!.summary,
+            events: events
+              .filter((ev) => ev.title.trim())
+              .map((ev) => ({
+                ...ev,
+                due_date: ev.due_date
+                  ? new Date(ev.due_date).toISOString()
+                  : null,
+              })),
+          })
         : await addCourseForUser(payload)
     setBusy(false)
 
@@ -162,11 +221,17 @@ export default function CourseDialog({
         <div className={s.dialogHead}>
           <div>
             <h2 className={s.dialogTitle}>
-              {isEdit ? 'Edit course' : 'Add a course'}
+              {isEdit
+                ? 'Edit course'
+                : isSyllabus
+                ? 'Create course from syllabus'
+                : 'Add a course'}
             </h2>
             <p className={s.dialogSub}>
               {isEdit
                 ? 'Update the school, dates, color, or weekly schedule.'
+                : isSyllabus
+                ? 'We pulled these details from your syllabus. Review and edit anything before creating the course.'
                 : 'Choose a school or add a new one, then name your course.'}
             </p>
           </div>
@@ -301,6 +366,85 @@ export default function CourseDialog({
             </button>
           </div>
 
+          {isSyllabus && (
+            <div className={s.previewSection}>
+              <span className={s.fieldLabel}>
+                Key dates &amp; graded items ({events.length})
+              </span>
+              {events.length === 0 ? (
+                <p className={s.none}>
+                  No events were found. Add them below, or create the course
+                  without any.
+                </p>
+              ) : (
+                <div className={s.previewTable}>
+                  <div className={`${s.previewRow} ${s.previewHeadRow}`}>
+                    <span>Title</span>
+                    <span>Type</span>
+                    <span>Due</span>
+                    <span>Wt %</span>
+                    <span />
+                  </div>
+                  {events.map((row, i) => (
+                    <div key={i} className={s.previewRow}>
+                      <input
+                        className={s.cellInput}
+                        value={row.title}
+                        placeholder="Title"
+                        onChange={(e) => updateEvent(i, { title: e.target.value })}
+                      />
+                      <select
+                        className={s.cellInput}
+                        value={row.type}
+                        onChange={(e) => updateEvent(i, { type: e.target.value })}
+                      >
+                        {COURSE_EVENT_TYPES.map((t) => (
+                          <option key={t} value={t}>
+                            {t}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        className={s.cellInput}
+                        type="datetime-local"
+                        value={row.due_date ?? ''}
+                        onChange={(e) =>
+                          updateEvent(i, { due_date: e.target.value })
+                        }
+                      />
+                      <input
+                        className={s.cellInput}
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={row.grade_weight ?? ''}
+                        onChange={(e) =>
+                          updateEvent(i, {
+                            grade_weight:
+                              e.target.value === ''
+                                ? null
+                                : Number(e.target.value),
+                          })
+                        }
+                      />
+                      <button
+                        className={s.rowDel}
+                        onClick={() => removeEvent(i)}
+                        aria-label="Remove row"
+                        type="button"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <button type="button" className={s.addRow} onClick={addEvent}>
+                + Add row
+              </button>
+            </div>
+          )}
+
           {error && <div className={s.err}>{error}</div>}
 
           <div className={s.previewActions}>
@@ -312,9 +456,13 @@ export default function CourseDialog({
               {busy
                 ? isEdit
                   ? 'Saving…'
+                  : isSyllabus
+                  ? 'Creating…'
                   : 'Adding…'
                 : isEdit
                 ? 'Save changes'
+                : isSyllabus
+                ? 'Create course'
                 : 'Add course'}
             </button>
             <button

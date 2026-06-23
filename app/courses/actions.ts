@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getAppUser } from '@/lib/data/calendar'
 import { DEFAULT_COURSE_COLOR } from '@/lib/types'
 import { revalidatePath } from 'next/cache'
+import type { ParsedSummary, ProposedEvent } from './import-actions'
 
 type Result = { ok: true; syllabus_id: string } | { error: string }
 
@@ -21,13 +22,21 @@ export async function attachSyllabusToCourse(input: {
   course_id: string
   file_path: string
   file_name: string
+  summary?: ParsedSummary | null
+  proposed?: ProposedEvent[]
 }): Promise<Result> {
   const supabase = await createClient()
 
-  const parsed_data = {
-    status: 'uploaded',
+  const hasParsed = input.summary !== undefined || input.proposed !== undefined
+  const parsed_data: Record<string, unknown> = {
+    status: hasParsed ? 'parsed' : 'uploaded',
     original_name: input.file_name,
     uploaded_at: now(),
+  }
+  if (input.summary !== undefined) parsed_data.summary = input.summary
+  if (input.proposed !== undefined) {
+    parsed_data.proposed = input.proposed
+    parsed_data.parsed_at = now()
   }
 
   // 1. Create the syllabus row.

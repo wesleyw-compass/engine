@@ -4,6 +4,7 @@ import { getCoursesWithSyllabus, listSchools } from '@/lib/data/courses'
 import SyllabusUpload from '@/components/courses/syllabus-upload'
 import SyllabusImport from '@/components/courses/syllabus-import'
 import AddCourse from '@/components/courses/add-course'
+import CreateFromSyllabus from '@/components/courses/create-from-syllabus'
 import EditCourse from '@/components/courses/edit-course'
 import SyllabusPreview from '@/components/courses/syllabus-preview'
 import s from '@/components/courses/courses.module.css'
@@ -39,7 +40,10 @@ export default async function CoursesPage() {
             parsed into deadlines and study sessions.
           </p>
         </div>
-        <AddCourse schools={schools} />
+        <div className={s.headActions}>
+          <CreateFromSyllabus userId={authUserId} schools={schools} />
+          <AddCourse schools={schools} />
+        </div>
       </div>
 
       {courses.length === 0 ? (
