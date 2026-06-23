@@ -32,6 +32,17 @@ function clockLabel(t: string) {
   d.setHours(Number(h), Number(m), 0, 0)
   return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 }
+// Is the day (YYYY-MM-DD) within a course's [start, end] window? Either bound
+// may be null/open. start_date / end_date are date-only strings.
+function dayInRange(
+  dayYmd: string,
+  start: string | null,
+  end: string | null
+) {
+  if (start && dayYmd < start.slice(0, 10)) return false
+  if (end && dayYmd > end.slice(0, 10)) return false
+  return true
+}
 // Monday-first weekday index (0 = Monday … 6 = Sunday).
 function mondayIndex(d: Date) {
   return (d.getDay() + 6) % 7
@@ -81,6 +92,19 @@ export default function CalendarView({
   const nameOf = useMemo(() => {
     const m = new Map(courses.map((c) => [c.course_id, c.name]))
     return (id: string) => m.get(id) ?? 'Class'
+  }, [courses])
+
+  // True when a course is in session on the given day (YYYY-MM-DD), based on
+  // its start/end dates. Used to hide class times outside the term.
+  const activeOn = useMemo(() => {
+    const m = new Map(
+      courses.map((c) => [c.course_id, { start: c.start_date, end: c.end_date }])
+    )
+    return (courseId: string, dayYmd: string) => {
+      const r = m.get(courseId)
+      if (!r) return true
+      return dayInRange(dayYmd, r.start, r.end)
+    }
   }, [courses])
 
   // Group entries by local day.
@@ -238,7 +262,9 @@ export default function CalendarView({
               const inMonth = day.getMonth() === cursor.getMonth()
               const data = byDay.get(key)
               const dow = (day.getDay() + 6) % 7
-              const dayMeetings = meetings.filter((m) => m.day_of_week === dow)
+              const dayMeetings = meetings.filter(
+                (m) => m.day_of_week === dow && activeOn(m.course_id, key)
+              )
               const items = [
                 ...dayMeetings.map((d) => ({ type: 'meeting' as const, data: d })),
                 ...(data?.events ?? []).map((d) => ({ type: 'event' as const, data: d })),
@@ -285,6 +311,7 @@ export default function CalendarView({
           meetings={meetings}
           colorOf={colorOf}
           nameOf={nameOf}
+          activeOn={activeOn}
           onOpenBlock={(b) => setModal({ kind: 'study', block: b })}
           onOpenEvent={(ev) => setModal({ kind: 'event', event: ev })}
           onCreateAt={(iso) => setModal({ kind: 'study', date: iso })}

@@ -67,6 +67,7 @@ export default function WeekGrid({
   meetings,
   colorOf,
   nameOf,
+  activeOn,
   onOpenBlock,
   onOpenEvent,
   onCreateAt,
@@ -78,6 +79,7 @@ export default function WeekGrid({
   meetings: CourseMeeting[]
   colorOf: (courseId: string) => string
   nameOf: (courseId: string) => string
+  activeOn: (courseId: string, dayYmd: string) => boolean
   onOpenBlock: (b: StudyBlock) => void
   onOpenEvent: (e: CourseEvent) => void
   onCreateAt: (iso: string) => void
@@ -102,10 +104,14 @@ export default function WeekGrid({
     const k = dayKey(d)
     return events.filter((e) => e.due_date && ymd(new Date(e.due_date)) === k)
   }
-  // Recurring class times land on a weekday (Monday-first 0–6 in the data).
+  // Recurring class times land on a weekday (Monday-first 0–6 in the data),
+  // and only while the course is in session (start/end dates).
   function meetingsFor(d: Date) {
     const dow = (d.getDay() + 6) % 7
-    return meetings.filter((m) => m.day_of_week === dow)
+    const k = ymd(d)
+    return meetings.filter(
+      (m) => m.day_of_week === dow && activeOn(m.course_id, k)
+    )
   }
 
   function colFromX(clientX: number) {
