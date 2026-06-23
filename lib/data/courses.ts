@@ -26,9 +26,13 @@ export async function listSchools(): Promise<SchoolOption[]> {
 export type CourseWithSyllabus = {
   course_id: string
   name: string
+  school_id: string | null
   school_name: string | null
+  start_date: string | null
+  end_date: string | null
   hex_color: string
   schedule: string[]
+  meetings: { days: number[]; start: string; end: string }[]
   syllabus: {
     syllabus_id: string
     file: string
@@ -72,6 +76,26 @@ function formatSchedule(
 }
 
 /**
+ * Groups raw coursemeetings rows back into the form's shape: one entry per
+ * shared time range carrying the days it meets.
+ */
+function groupMeetings(
+  rows: { day_of_week: number; start_time: string; end_time: string }[]
+): { days: number[]; start: string; end: string }[] {
+  const groups = new Map<string, number[]>()
+  for (const r of rows) {
+    const key = `${hhmm(r.start_time)}-${hhmm(r.end_time)}`
+    const list = groups.get(key) ?? []
+    list.push(r.day_of_week)
+    groups.set(key, list)
+  }
+  return Array.from(groups.entries()).map(([range, days]) => {
+    const [start, end] = range.split('-')
+    return { days: days.sort((a, b) => a - b), start, end }
+  })
+}
+
+/**
  * Lists the user's enrolled courses and, for each, the linked syllabus (if any),
  * including a short-lived signed URL so the private file can be viewed.
  */
@@ -89,7 +113,7 @@ export async function getCoursesWithSyllabus(): Promise<{
   const { data: enrollments } = await supabase
     .from('usercourses')
     .select(
-      'hex_color, courses!inner(course_id, name, schools(name), coursemeetings(day_of_week, start_time, end_time, deleted_at), syllabuses(syllabus_id, file, parsed_data, deleted_at))'
+      'hex_color, courses!inner(course_id, name, school_id, start_date, end_date, schools(name), coursemeetings(day_of_week, start_time, end_time, deleted_at), syllabuses(syllabus_id, file, parsed_data, deleted_at))'
     )
     .eq('user_id', appUser.user_id)
     .is('deleted_at', null)
@@ -118,9 +142,13 @@ export async function getCoursesWithSyllabus(): Promise<{
     courses.push({
       course_id: c.course_id,
       name: c.name,
+      school_id: c.school_id ?? null,
       school_name: c.schools?.name ?? null,
+      start_date: c.start_date ?? null,
+      end_date: c.end_date ?? null,
       hex_color: row.hex_color ?? DEFAULT_COURSE_COLOR,
       schedule,
+      meetings: groupMeetings(meetingRows),
       syllabus: syl
         ? {
             syllabus_id: syl.syllabus_id,

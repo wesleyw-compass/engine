@@ -125,6 +125,22 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
+.editBtn {
+  height: 36px;
+  padding: 0 0.9rem;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 0.82rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+.editBtn:hover {
+  border-color: var(--ink-soft);
+}
 .hiddenInput {
   display: none;
 }

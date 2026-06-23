@@ -71,29 +71,19 @@ export async function attachSyllabusToCourse(input: {
 
 type AddCourseResult = { ok: true; course_id: string } | { error: string }
 
+type SupabaseClient = Awaited<ReturnType<typeof createClient>>
+type MeetingInput = { days: number[]; start_time: string; end_time: string }
+type ScheduleRow = { day_of_week: number; start_time: string; end_time: string }
+
 /**
- * Creates a course for the signed-in user. The school is either an existing one
- * (school_id) or a newly named one (newSchoolName), in which case a matching
- * school is reused if one already exists or created otherwise. The user is then
- * enrolled via a usercourses row carrying their chosen color.
+ * Resolves the school for a course: an existing one (school_id), or a newly
+ * named one (new_school_name) — reusing a same-named school if present, else
+ * creating it. Returns the resolved id or an error.
  */
-export async function addCourseForUser(input: {
-  school_id?: string | null
-  new_school_name?: string | null
-  name: string
-  start_date?: string | null
-  end_date?: string | null
-  hex_color?: string | null
-  meetings?: { days: number[]; start_time: string; end_time: string }[]
-}): Promise<AddCourseResult> {
-  const courseName = input.name.trim()
-  if (!courseName) return { error: 'Course name is required.' }
-
-  const supabase = await createClient()
-  const appUser = await getAppUser()
-  if (!appUser) return { error: 'Not signed in.' }
-
-  // 1. Resolve the school.
+async function resolveSchoolId(
+  supabase: SupabaseClient,
+  input: { school_id?: string | null; new_school_name?: string | null }
+): Promise<{ schoolId: string } | { error: string }> {
   let schoolId = input.school_id?.trim() || null
   const newSchoolName = input.new_school_name?.trim() || null
 
@@ -122,10 +112,15 @@ export async function addCourseForUser(input: {
   }
 
   if (!schoolId) return { error: 'Please choose or add a school.' }
+  return { schoolId }
+}
 
-  // Normalize the weekly meeting slots once, reused for the NOT-NULL
-  // courses.meeting_schedule column and the coursemeetings rows below.
-  const meetingSchedule = (input.meetings ?? []).flatMap((m) => {
+/**
+ * Flattens the form's weekly meeting slots into one normalized row per
+ * (day, time), dropping incomplete or invalid entries.
+ */
+function normalizeMeetings(meetings?: MeetingInput[]): ScheduleRow[] {
+  return (meetings ?? []).flatMap((m) => {
     if (!m.start_time || !m.end_time) return []
     if (m.end_time <= m.start_time) return []
     return m.days
@@ -136,6 +131,38 @@ export async function addCourseForUser(input: {
         end_time: m.end_time,
       }))
   })
+}
+
+/**
+ * Creates a course for the signed-in user. The school is either an existing one
+ * (school_id) or a newly named one (newSchoolName), in which case a matching
+ * school is reused if one already exists or created otherwise. The user is then
+ * enrolled via a usercourses row carrying their chosen color.
+ */
+export async function addCourseForUser(input: {
+  school_id?: string | null
+  new_school_name?: string | null
+  name: string
+  start_date?: string | null
+  end_date?: string | null
+  hex_color?: string | null
+  meetings?: MeetingInput[]
+}): Promise<AddCourseResult> {
+  const courseName = input.name.trim()
+  if (!courseName) return { error: 'Course name is required.' }
+
+  const supabase = await createClient()
+  const appUser = await getAppUser()
+  if (!appUser) return { error: 'Not signed in.' }
+
+  // 1. Resolve the school.
+  const school = await resolveSchoolId(supabase, input)
+  if ('error' in school) return school
+  const schoolId = school.schoolId
+
+  // Normalize the weekly meeting slots once, reused for the NOT-NULL
+  // courses.meeting_schedule column and the coursemeetings rows below.
+  const meetingSchedule = normalizeMeetings(input.meetings)
 
   // 2. Create the course.
   //
@@ -182,6 +209,94 @@ export async function addCourseForUser(input: {
   revalidatePath('/courses')
   revalidatePath('/calendar')
   return { ok: true, course_id: courseId }
+}
+
+/**
+ * Updates an existing course the signed-in user is enrolled in: its name,
+ * school, term dates, the user's color, and the weekly meeting schedule. The
+ * old meeting rows are soft-deleted and replaced with the new set.
+ */
+export async function updateCourseForUser(input: {
+  course_id: string
+  school_id?: string | null
+  new_school_name?: string | null
+  name: string
+  start_date?: string | null
+  end_date?: string | null
+  hex_color?: string | null
+  meetings?: MeetingInput[]
+}): Promise<AddCourseResult> {
+  const courseName = input.name.trim()
+  if (!courseName) return { error: 'Course name is required.' }
+  if (!input.course_id) return { error: 'Missing course.' }
+
+  const supabase = await createClient()
+  const appUser = await getAppUser()
+  if (!appUser) return { error: 'Not signed in.' }
+
+  // Confirm the user is actually enrolled in this course before editing it.
+  const { data: enrollment } = await supabase
+    .from('usercourses')
+    .select('user_id')
+    .eq('course_id', input.course_id)
+    .eq('user_id', appUser.user_id)
+    .is('deleted_at', null)
+    .maybeSingle()
+  if (!enrollment) return { error: 'You are not enrolled in this course.' }
+
+  // 1. Resolve the school.
+  const school = await resolveSchoolId(supabase, input)
+  if ('error' in school) return school
+  const schoolId = school.schoolId
+
+  const meetingSchedule = normalizeMeetings(input.meetings)
+
+  // 2. Update the course record.
+  const { error: courseErr } = await supabase
+    .from('courses')
+    .update({
+      name: courseName,
+      school_id: schoolId,
+      start_date: input.start_date || null,
+      end_date: input.end_date || null,
+      meeting_schedule: meetingSchedule,
+      updated_at: now(),
+    })
+    .eq('course_id', input.course_id)
+  if (courseErr) return { error: courseErr.message }
+
+  // 3. Update the user's color for this course.
+  const { error: enrollErr } = await supabase
+    .from('usercourses')
+    .update({ hex_color: input.hex_color?.trim() || DEFAULT_COURSE_COLOR })
+    .eq('course_id', input.course_id)
+    .eq('user_id', appUser.user_id)
+  if (enrollErr) return { error: enrollErr.message }
+
+  // 4. Replace the weekly schedule: soft-delete the old rows, insert the new.
+  const { error: delErr } = await supabase
+    .from('coursemeetings')
+    .update({ deleted_at: now() })
+    .eq('course_id', input.course_id)
+    .is('deleted_at', null)
+  if (delErr) return { error: delErr.message }
+
+  const meetingRows = meetingSchedule.map((m) => ({
+    course_id: input.course_id,
+    day_of_week: m.day_of_week,
+    start_time: m.start_time,
+    end_time: m.end_time,
+  }))
+  if (meetingRows.length > 0) {
+    const { error: meetErr } = await supabase
+      .from('coursemeetings')
+      .insert(meetingRows)
+    if (meetErr) return { error: meetErr.message }
+  }
+
+  revalidatePath('/courses')
+  revalidatePath('/calendar')
+  return { ok: true, course_id: input.course_id }
 }
 
 
